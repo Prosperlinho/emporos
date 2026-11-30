@@ -71,6 +71,12 @@ const SCHEMA = [
      last_used_at timestamptz
    )`,
   `create index if not exists passkeys_user_idx on passkeys (user_id)`,
+  `create table if not exists price_history (
+     product_id uuid not null references products (id) on delete cascade,
+     unit_price text not null,
+     recorded_at timestamptz not null default now()
+   )`,
+  `create index if not exists price_history_idx on price_history (product_id, recorded_at)`,
 ];
 
 let client: NeonQueryFunction<false, false> | null = null;

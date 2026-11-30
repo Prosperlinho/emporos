@@ -1,4 +1,5 @@
 import type { IncomingPayment } from "../server/repo.ts";
+import type { PriceTrend } from "../prices.ts";
 import type { Business, Order, Product, Supplier } from "../types.ts";
 
 export type { IncomingPayment };
@@ -25,6 +26,8 @@ export interface Store {
   deleteProduct(id: string): Promise<void>;
 
   listOrders(): Promise<Order[]>;
+  /** Daily best price for an item over the last 30 days. */
+  priceTrend(item: string): Promise<PriceTrend | null>;
   getOrder(id: string): Promise<Order | null>;
   createOrder(order: Omit<Order, "id" | "createdAt" | "businessId">): Promise<Order>;
   updateOrder(id: string, patch: Partial<Order>): Promise<Order>;

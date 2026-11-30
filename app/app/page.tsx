@@ -5,6 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/AppContext.tsx";
 import { errorText, SetupChecklist, StepList } from "@/components/ui.tsx";
 import { setupSteps } from "@/lib/setup.ts";
+import type { PriceTrend } from "@/lib/prices.ts";
+import { HomeCards } from "@/components/HomeCards.tsx";
+import { PriceTile } from "@/components/PriceTile.tsx";
 import { usePayOrder } from "@/components/usePayOrder.ts";
 import { liveReadiness } from "@/lib/chain/config.ts";
 import { formatNaira, isNaira } from "@/lib/money.ts";
@@ -56,12 +59,14 @@ export default function AgentPage() {
   const [countdown, setCountdown] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const [trend, setTrend] = useState<PriceTrend | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const readiness = mode === "live" ? liveReadiness() : [];
   const setup = setupSteps(business);
   // Live shops can search before setup is done, but nothing is paid until all four steps are complete.
   const setupDone = mode === "demo" || setup.every((s) => s.done);
+  const watchedTarget = trend ? business?.watches?.find((w) => w.item === trend.item)?.target : undefined;
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
 
@@ -101,6 +106,8 @@ export default function AgentPage() {
       const tracks = await loadTracks(suppliers.map((s) => s.walletAddress).filter(Boolean));
       const recommendation = recommend(request, products, suppliers, tracks);
       setRec(recommendation);
+      setTrend(null);
+      void store.priceTrend(request.item).then(setTrend, () => setTrend(null));
       if (!recommendation.best) return;
 
       const check = checkRules({ quote: recommendation.best, rules: business.rules, orders, agent: business.agent });
@@ -143,6 +150,17 @@ export default function AgentPage() {
     if (order) setOrder(await store.updateOrder(order.id, { status: "awaiting_approval" }));
   }
 
+  /** Save a price alert for this item on the shop's profile. */
+  async function watchPrice(item: string, target: string) {
+    if (!business) return;
+    const watches = [...(business.watches ?? []).filter((w) => w.item !== item), { item, target, createdAt: new Date().toISOString() }];
+    try {
+      setBusiness(await store.saveBusiness({ ...business, watches }));
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
   /** Mark the supplier just paid as trusted, so Emporos can pay them on its own next time. */
   async function trustSupplier() {
     if (!business || !order) return;
@@ -183,6 +201,14 @@ export default function AgentPage() {
       </section>
 
       {mode === "live" && <SetupChecklist steps={setup} />}
+      {!rec && !fields && (
+        <HomeCards
+          onReorder={(sentence) => {
+            setText(sentence);
+            void understand(sentence);
+          }}
+        />
+      )}
       {readiness.length > 0 && (
         <div className="notice warn" style={{ marginTop: 12 }}>
           Payments are off until configured: {readiness.join("; ")}.
@@ -277,6 +303,13 @@ export default function AgentPage() {
           <ul className="reasons">
             {rec.reasons.map((reason) => <li key={reason}>{reason}</li>)}
           </ul>
+          {trend && trend.series.length > 1 && (
+            <PriceTile
+              trend={trend}
+              {...(watchedTarget ? { watchTarget: watchedTarget } : {})}
+              onWatch={(target) => void watchPrice(trend.item, target)}
+            />
+          )}
 
           {rec.ranked.length > 0 && (
             <>

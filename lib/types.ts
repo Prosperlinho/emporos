@@ -52,6 +52,15 @@ export interface Business {
   rulesSavedAt?: string;
   rules: SpendingRules;
   agent?: AgentPolicy;
+  /** Price alerts: tell me when an item drops below a target unit price. */
+  watches?: PriceWatch[];
+}
+
+export interface PriceWatch {
+  item: string;
+  /** Alert when the best unit price is at or below this (naira). */
+  target: string;
+  createdAt: string;
 }
 
 export interface Supplier {

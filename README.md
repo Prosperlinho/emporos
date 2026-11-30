@@ -52,6 +52,13 @@ The contract is dependency-free, compiled with solc 0.8.39 (optimizer 200, EVM p
 
 ---
 
+## The agent thinks ahead
+
+- **Price watch:** every recommendation shows the item's best price over 30 days (a stat tile with a sparkline) and whether it's rising. Shops set alerts for a target price. Suppliers' price changes are recorded automatically (`price_history`), and `GET /api/prices?item=` exposes the trend.
+- **Never run out:** Emporos learns each item's reorder rhythm from past orders ("rice every ~9 days") and shows **Restock soon** with a one-tap reorder of the usual request.
+
+---
+
 ## How it uses Celo and partner tech
 
 | Technology | Where | What it does |

@@ -2,6 +2,7 @@
 // and their wallets are placeholder addresses that nobody controls. Demo-mode payments
 // are simulated; nothing here is ever sent on-chain.
 import { DEFAULT_RULES } from "./rules.ts";
+import { recommend as recommendForSeedImpl } from "./ranking.ts";
 import type { Business, Product, Supplier } from "./types.ts";
 
 const placeholder = (digit: string) => `0x${digit.repeat(40)}` as `0x${string}`;
@@ -54,3 +55,55 @@ export const DEMO_TRACKS: Record<string, import("./reputation.ts").TrackRecord> 
   [placeholder("2")]: { completed: 12, confirmed: 10, disputed: 1, refunded: 0 },
   [placeholder("3")]: { completed: 3, confirmed: 1, disputed: 2, refunded: 1 },
 };
+
+/** Sample price changes over the last ~40 days (sample mode only). */
+export function demoPriceHistory(now = Date.now()): import("./prices.ts").PricePoint[] {
+  const ago = (d: number) => new Date(now - d * 86_400_000).toISOString();
+  const changes: [string, [number, string][]][] = [
+    ["demo-p-ada-rice", [[40, "34000"], [20, "35200"], [5, "36500"]]],
+    ["demo-p-okon-rice", [[40, "33500"], [15, "35000"], [4, "35800"]]],
+    ["demo-p-sahel-rice", [[40, "30000"], [10, "32000"]]],
+    ["demo-p-delta-rice", [[40, "36000"], [8, "38000"]]],
+    ["demo-p-ada-beans", [[40, "52000"]]],
+    ["demo-p-okon-oil", [[40, "50000"], [12, "48000"]]],
+    ["demo-p-sahel-oil", [[40, "46000"], [6, "44000"]]],
+    ["demo-p-delta-noodles", [[40, "9800"]]],
+    ["demo-p-okon-noodles", [[40, "10200"]]],
+    ["demo-p-ada-sugar", [[40, "56000"], [18, "58500"], [3, "61000"]]],
+  ];
+  return changes.flatMap(([productId, list]) => list.map(([d, unitPrice]) => ({ productId, unitPrice, at: ago(d) })));
+}
+
+/** Sample past orders so "never run out" has a rhythm to learn (sample mode only). */
+export function demoPastOrders(now = Date.now()): import("./types.ts").Order[] {
+  const make = (daysAgo: number, request: import("./types.ts").PurchaseRequest, n: number): import("./types.ts").Order | null => {
+    const rec = recommendForSeed(request);
+    if (!rec) return null;
+    const at = new Date(now - daysAgo * 86_400_000).toISOString();
+    return {
+      id: `sample-past-${n}`,
+      businessId: "demo-business",
+      createdAt: at,
+      paidAt: at,
+      deliveredAt: new Date(now - (daysAgo - 2) * 86_400_000).toISOString(),
+      status: "delivered",
+      request,
+      chosen: rec,
+      alternatives: [],
+      reasons: ["Sample past order."],
+      ruleCheck: { withinRules: true, violations: [] },
+      amount: rec.total,
+      paidBy: "agent",
+      simulated: true,
+    };
+  };
+  const rice = { item: "rice (bags)", quantity: 40, maxBudget: "1600000", deliveryArea: "Lagos", deadlineDays: 5 };
+  const oil = { item: "groundnut oil (jerrycans)", quantity: 10, maxBudget: "600000", deliveryArea: "Lagos", deadlineDays: 3 };
+  return [make(26, rice, 1), make(17, rice, 2), make(8, rice, 3), make(30, oil, 4), make(16, oil, 5)].filter(
+    (o): o is import("./types.ts").Order => o !== null,
+  );
+}
+
+function recommendForSeed(request: import("./types.ts").PurchaseRequest) {
+  return recommendForSeedImpl(request, DEMO_PRODUCTS, DEMO_SUPPLIERS).best;
+}

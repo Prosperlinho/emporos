@@ -1,9 +1,11 @@
 // Browser-only demo store seeded with fictional suppliers. Everything stays in localStorage.
-import { DEMO_PRODUCTS, DEMO_SUPPLIERS, demoBusiness } from "../seed.ts";
+import { bestPriceSeries } from "../prices.ts";
+import { itemMatchScore, MIN_MATCH } from "../ranking.ts";
+import { DEMO_PRODUCTS, DEMO_SUPPLIERS, demoBusiness, demoPastOrders, demoPriceHistory } from "../seed.ts";
 import type { Business, Order, Product, Supplier } from "../types.ts";
 import { newId, type Store } from "./store.ts";
 
-const KEY = "emporos.demo.v2";
+const KEY = "emporos.demo.v3";
 
 interface DemoState {
   business: Business;
@@ -21,7 +23,7 @@ function load(): DemoState {
       // fall through to a fresh seed
     }
   }
-  const fresh: DemoState = { business: demoBusiness(), suppliers: DEMO_SUPPLIERS, products: DEMO_PRODUCTS, orders: [] };
+  const fresh: DemoState = { business: demoBusiness(), suppliers: DEMO_SUPPLIERS, products: DEMO_PRODUCTS, orders: demoPastOrders() };
   save(fresh);
   return fresh;
 }
@@ -112,6 +114,10 @@ export const demoStore: Store = {
     mutate((state) => {
       state.products = state.products.filter((p) => p.id !== id);
     });
+  },
+  async priceTrend(item) {
+    const ids = new Set(load().products.filter((p) => itemMatchScore(item, p.name) >= MIN_MATCH).map((p) => p.id));
+    return bestPriceSeries(item.replace(/\s*\(.*\)$/, ""), demoPriceHistory().filter((h) => ids.has(h.productId)));
   },
   async listOrders() {
     return [...load().orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));

@@ -1,5 +1,6 @@
 // Live store: talks to the app's own /api/data routes (Postgres on Vercel).
 import type { Business, Order, Product, Supplier } from "../types.ts";
+import type { PriceTrend } from "../prices.ts";
 import type { IncomingPayment, Store } from "./store.ts";
 
 async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -44,6 +45,10 @@ export const httpStore: Store = {
     await api("DELETE", `products/${id}`);
   },
   listOrders: () => api<Order[]>("GET", "orders"),
+  async priceTrend(item) {
+    const response = await fetch(`/api/prices?item=${encodeURIComponent(item)}`, { cache: "no-store" });
+    return response.ok ? ((await response.json()) as PriceTrend | null) : null;
+  },
   async getOrder(id) {
     try {
       return await api<Order>("GET", `orders/${id}`);

@@ -133,3 +133,42 @@ test("a poor delivery record can flip a close ranking", () => {
   assert.equal(withRecords.best!.supplierId, runnerUp.supplierId);
   assert.ok(withRecords.reasons.some((r) => r.includes("Delivery record on Celo")));
 });
+
+import { bestPriceSeries, trendSentence } from "./prices.ts";
+import { requestSentence, restockHints } from "./restock.ts";
+
+test("price watch: daily best price carries forward and reports change", () => {
+  const now = Date.parse("2026-11-30T12:00:00Z");
+  const day = (n: number) => new Date(now - n * 86_400_000).toISOString();
+  const trend = bestPriceSeries("rice", [
+    { productId: "a", unitPrice: "34000", at: day(40) },
+    { productId: "a", unitPrice: "36720", at: day(3) },
+    { productId: "b", unitPrice: "38000", at: day(40) },
+  ], 30, now)!;
+  assert.equal(trend.series.length, 30);
+  assert.equal(trend.current, 36720);
+  assert.equal(trend.change30, 8); // 34,000 -> 36,720
+  assert.equal(trend.change7, 8);
+  assert.equal(trend.low, 34000);
+  assert.equal(trendSentence(trend), "Rice is up 8% in 30 days.");
+  assert.equal(bestPriceSeries("rice", [], 30, now), null);
+});
+
+test("never run out: learns the reorder rhythm", () => {
+  const now = Date.parse("2026-11-30T12:00:00Z");
+  const mk = (daysAgo: number, item = "rice (bags)"): Order => ({
+    id: `o${daysAgo}`, businessId: "b", status: "delivered", amount: "1840000",
+    createdAt: new Date(now - daysAgo * 86_400_000).toISOString(),
+    request: { ...rice, item }, chosen: {} as Order["chosen"], alternatives: [], reasons: [], ruleCheck: { withinRules: true, violations: [] },
+  });
+  const hints = restockHints([mk(26), mk(17), mk(8), mk(40, "groundnut oil (jerrycans)")], now);
+  assert.equal(hints.length, 1); // oil ordered once: no rhythm yet
+  assert.equal(hints[0]!.everyDays, 9);
+  assert.equal(hints[0]!.dueInDays, 1);
+  const sentence = requestSentence(hints[0]!.last);
+  assert.equal(sentence, "50 bags of rice, under ₦2,000,000, Lagos, 5 days");
+  const reparsed = parseRequestText(sentence);
+  assert.deepEqual(reparsed.missing, []);
+  assert.equal(reparsed.request.quantity, 50);
+  assert.equal(reparsed.request.maxBudget, "2000000");
+});

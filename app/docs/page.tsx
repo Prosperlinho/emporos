@@ -86,6 +86,10 @@ export default function DocsPage() {
               <li><b>Over your limit</b> or a new supplier: tap <b>Approve &amp; pay</b> and confirm with your fingerprint.</li>
               <li>After you approve a new supplier, you can tap <b>Trust them for automatic payments</b>.</li>
             </ul>
+            <h3>Price watch</h3>
+            <p>Every recommendation shows the <b>best price</b> for that item over the last 30 days and whether it&apos;s going up or down. Tap <b>Set alert</b> to be told when it drops below a price you choose.</p>
+            <h3>Never run out</h3>
+            <p>Emporos learns how often you reorder each item. When one is due, <b>Restock soon</b> appears on the Buy page with a one-tap <b>Reorder</b> that fills in your usual request.</p>
             <h3>After delivery</h3>
             <p>When the goods arrive, open the order and tap <b>Mark delivered</b>. A payment proves you paid; marking delivered records that you received the goods.</p>
           </Section>
@@ -187,6 +191,9 @@ export default function DocsPage() {
             <Code>{`curl -X POST https://emporos-mu.vercel.app/api/parse \\
   -H "content-type: application/json" \\
   -d '{"text":"50 bags of rice, under 2m naira, Lagos, 5 days"}'`}</Code>
+
+            <h3>Price history</h3>
+            <p><code>GET /api/prices?item=rice</code> returns the daily lowest listed price for an item over the last 30 days, with the 7- and 30-day change.</p>
 
             <h3>Agent directory</h3>
             <p><code>GET /api/agents</code> lists shops that chose to appear in the directory: name, area, agent ID, the wallet it pays from, and whether auto-pay is active.</p>

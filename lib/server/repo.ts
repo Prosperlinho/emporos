@@ -4,6 +4,8 @@ import "server-only";
 import { getAddress, isAddress } from "viem";
 import { z } from "zod";
 import { isNaira } from "../money.ts";
+import type { PricePoint } from "../prices.ts";
+import { itemMatchScore, MIN_MATCH } from "../ranking.ts";
 import type { Business, Order, Product, Supplier } from "../types.ts";
 import { db, type DbRow } from "./db.ts";
 import { HttpError, type SessionUser } from "./session.ts";
@@ -44,6 +46,7 @@ const BusinessSchema = z.object({
   agentRegistry: address.optional(),
   listed: z.boolean().optional(),
   rulesSavedAt: z.string().max(40).optional(),
+  watches: z.array(z.object({ item: z.string().trim().min(1).max(120), target: naira, createdAt: z.string().max(40) })).max(30).optional(),
   rules: RulesSchema,
   agent: AgentSchema.optional(),
 });
@@ -245,10 +248,12 @@ export async function saveProduct(user: SessionUser, id: string | null, input: u
   const p = parse(ProductSchema, input);
   await assertCanEditSupplier(user, p.supplierId);
   const sql = await db();
+  let previousPrice: string | null = null;
   if (id) {
-    const [existing] = await sql`select supplier_id from products where id = ${id}`;
+    const [existing] = await sql`select supplier_id, unit_price from products where id = ${id}`;
     if (!existing) throw new HttpError(404, "Product not found.");
     await assertCanEditSupplier(user, existing.supplier_id as string);
+    previousPrice = existing.unit_price as string;
   }
   const [row] = id
     ? await sql`
@@ -261,7 +266,32 @@ export async function saveProduct(user: SessionUser, id: string | null, input: u
         values (${p.supplierId}, ${p.name}, ${p.unit}, ${p.unitPrice}, ${p.deliveryFee}, ${p.stock}, ${p.deliveryDays}, ${p.deliveryAreas})
         returning *`;
   if (!row) throw new HttpError(500, "Could not save the product.");
+  // Price watch: record every new listing and every price change.
+  if (previousPrice !== p.unitPrice) {
+    await sql`insert into price_history (product_id, unit_price) values (${row.id}, ${p.unitPrice})`;
+  }
   return toProduct(row);
+}
+
+/** Price history for every listed product matching `item` (falls back to the current price). */
+export async function priceHistoryFor(item: string, days = 30): Promise<{ history: PricePoint[] }> {
+  const products = (await listProducts()).filter((p) => itemMatchScore(item, p.name) >= MIN_MATCH);
+  if (products.length === 0) return { history: [] };
+  const ids = products.map((p) => p.id);
+  const sql = await db();
+  const rows = await sql`
+    select product_id, unit_price, recorded_at from price_history
+    where product_id = any(${ids}) and recorded_at > now() - make_interval(days => ${days + 60})
+    order by recorded_at`;
+  const history: PricePoint[] = rows.map((r) => ({
+    productId: r.product_id as string,
+    unitPrice: r.unit_price as string,
+    at: new Date(r.recorded_at as string).toISOString(),
+  }));
+  // Products listed before price history existed: start from their current price.
+  const seen = new Set(history.map((h) => h.productId));
+  for (const p of products) if (!seen.has(p.id)) history.push({ productId: p.id, unitPrice: p.unitPrice, at: p.updatedAt });
+  return { history };
 }
 
 export async function deleteProduct(user: SessionUser, id: string): Promise<void> {
