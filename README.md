@@ -52,6 +52,12 @@ The contract is dependency-free, compiled with solc 0.8.39 (optimizer 200, EVM p
 
 ---
 
+## Order by voice, in your language
+
+Tap **Speak your order** and say it in **Nigerian Pidgin, Yoruba, Hausa, Igbo or English** ("Abeg I need 30 bags of rice, no pass 1.5 million, make e reach Ikeja before Friday"). The browser converts the recording to 16 kHz WAV (`lib/wav.ts`), Gemini transcribes and translates it (`lib/voice.ts`), and the English sentence goes through the same validated parser. The shop sees "You said (Pidgin): …" next to what Emporos understood.
+
+---
+
 ## The agent thinks ahead
 
 - **Price watch:** every recommendation shows the item's best price over 30 days (a stat tile with a sparkline) and whether it's rising. Shops set alerts for a target price. Suppliers' price changes are recorded automatically (`price_history`), and `GET /api/prices?item=` exposes the trend.

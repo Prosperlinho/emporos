@@ -86,6 +86,8 @@ export default function DocsPage() {
               <li><b>Over your limit</b> or a new supplier: tap <b>Approve &amp; pay</b> and confirm with your fingerprint.</li>
               <li>After you approve a new supplier, you can tap <b>Trust them for automatic payments</b>.</li>
             </ul>
+            <h3>Order by voice</h3>
+            <p>Tap <b>Speak your order</b> and say it the way you&apos;d tell your supplier, in <b>Pidgin, Yoruba, Hausa, Igbo or English</b>, for up to 30 seconds. Emporos writes down what you said, turns it into an order, and shows both so you can check them.</p>
             <h3>Price watch</h3>
             <p>Every recommendation shows the <b>best price</b> for that item over the last 30 days and whether it&apos;s going up or down. Tap <b>Set alert</b> to be told when it drops below a price you choose.</p>
             <h3>Never run out</h3>
@@ -191,6 +193,9 @@ export default function DocsPage() {
             <Code>{`curl -X POST https://emporos-mu.vercel.app/api/parse \\
   -H "content-type: application/json" \\
   -d '{"text":"50 bags of rice, under 2m naira, Lagos, 5 days"}'`}</Code>
+
+            <h3>Voice orders</h3>
+            <p><code>POST /api/voice</code> with <code>{`{ "audio": "<base64 WAV>" }`}</code> returns the transcript, its language, an English version and the parsed request.</p>
 
             <h3>Price history</h3>
             <p><code>GET /api/prices?item=rice</code> returns the daily lowest listed price for an item over the last 30 days, with the 7- and 30-day change.</p>

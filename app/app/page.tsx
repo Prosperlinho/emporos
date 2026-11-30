@@ -8,6 +8,7 @@ import { setupSteps } from "@/lib/setup.ts";
 import type { PriceTrend } from "@/lib/prices.ts";
 import { HomeCards } from "@/components/HomeCards.tsx";
 import { PriceTile } from "@/components/PriceTile.tsx";
+import { VoiceButton } from "@/components/VoiceButton.tsx";
 import { usePayOrder } from "@/components/usePayOrder.ts";
 import { liveReadiness } from "@/lib/chain/config.ts";
 import { formatNaira, isNaira } from "@/lib/money.ts";
@@ -52,6 +53,7 @@ export default function AgentPage() {
   const [text, setText] = useState("");
   const [parsing, setParsing] = useState(false);
   const [parseSource, setParseSource] = useState<ParsedRequest["source"] | null>(null);
+  const [heard, setHeard] = useState<{ transcript: string; language: string } | null>(null);
   const [fields, setFields] = useState<Partial<PurchaseRequest> | null>(null);
   const [rec, setRec] = useState<Recommendation | null>(null);
   const [ruleCheck, setRuleCheck] = useState<RuleCheck | null>(null);
@@ -82,6 +84,7 @@ export default function AgentPage() {
   async function understand(input = text) {
     reset();
     setFields(null);
+    setHeard(null);
     if (!input.trim()) return setError("Describe what you need: item, quantity, budget, where and how soon.");
     setParsing(true);
     try {
@@ -224,6 +227,24 @@ export default function AgentPage() {
           <button className="btn primary block" type="submit" disabled={parsing}>
             {parsing ? "Reading…" : "Find supplier →"}
           </button>
+          <VoiceButton
+            disabled={parsing}
+            onError={(message) => setError(message)}
+            onResult={(voice) => {
+              reset();
+              setHeard({ transcript: voice.transcript, language: voice.language });
+              setText(voice.english);
+              setParseSource(voice.parsed.source);
+              setFields(voice.parsed.request);
+              if (isCompleteRequest(voice.parsed.request)) void findSuppliers(voice.parsed.request);
+            }}
+          />
+          {heard && (
+            <div className="heard">
+              <span className="small muted">You said{heard.language ? ` (${heard.language})` : ""}:</span>
+              <q>{heard.transcript}</q>
+            </div>
+          )}
           <div className="chips">
             {EXAMPLES.map((example) => (
               <button key={example} type="button" className="chip" onClick={() => { setText(example); void understand(example); }}>

@@ -203,3 +203,12 @@ details.tech summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .home-cards { display: grid; gap: 0; }
 .due-now { color: var(--amber); font-weight: 600; }
+
+/* Voice notes */
+.btn.voice { width: 100%; border-style: dashed; }
+.btn.voice.recording { border-style: solid; border-color: var(--danger); color: #f2c3bc; background: rgba(228, 155, 145, 0.08); }
+.voice-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: blink-rec 1s steps(1) infinite; }
+@keyframes blink-rec { 50% { opacity: 0.2; } }
+.heard { display: grid; gap: 2px; padding: 10px 12px; border-left: 2px solid var(--line-strong); }
+.heard q { font-style: italic; color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .voice-dot { animation: none; } }
