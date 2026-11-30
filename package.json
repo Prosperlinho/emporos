@@ -15,7 +15,9 @@
     "test": "node --test --experimental-strip-types lib/*.test.ts",
     "cli:build": "tsc -p tsconfig.cli.json",
     "procure": "npm run cli:build && node --env-file-if-exists=.env dist/index.js procure",
-    "register": "npm run cli:build && node --env-file-if-exists=.env dist/index.js register"
+    "register": "npm run cli:build && node --env-file-if-exists=.env dist/index.js register",
+    "test:contracts": "node contracts/test/escrow.test.mjs <path-to-soljson.js> <dir-with-@ethereumjs-and-viem>",
+    "compile:contracts": "node contracts/compile.cjs <path-to-soljson.js>"
   },
   "dependencies": {
     "@altananetwork/sdk": "^1.2.0",

@@ -47,3 +47,10 @@ export function demoBusiness(now = new Date()): Business {
     },
   };
 }
+
+/** Sample delivery records for the fictional suppliers (sample mode only; live records come from the escrow contract). */
+export const DEMO_TRACKS: Record<string, import("./reputation.ts").TrackRecord> = {
+  [placeholder("1")]: { completed: 41, confirmed: 40, disputed: 0, refunded: 1 },
+  [placeholder("2")]: { completed: 12, confirmed: 10, disputed: 1, refunded: 0 },
+  [placeholder("3")]: { completed: 3, confirmed: 1, disputed: 2, refunded: 1 },
+};

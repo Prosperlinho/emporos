@@ -55,6 +55,25 @@ export const demoStore: Store = {
   async listMySuppliers() {
     return load().suppliers;
   },
+  async listIncomingPayments() {
+    const state = load();
+    return state.orders
+      .filter((o) => o.escrow)
+      .map((o) => ({
+        orderId: o.id,
+        createdAt: o.createdAt,
+        shopName: state.business.name,
+        shopArea: state.business.location,
+        item: o.chosen.itemName,
+        quantity: o.request.quantity,
+        amount: o.amount,
+        deliveryArea: o.request.deliveryArea,
+        deliveryDays: o.chosen.deliveryDays,
+        supplierWallet: o.chosen.supplierWallet,
+        escrow: o.escrow!,
+        delivered: o.status === "delivered",
+      }));
+  },
   async saveSupplier(input) {
     return mutate((state) => {
       const existing = input.id ? state.suppliers.find((s) => s.id === input.id) : undefined;

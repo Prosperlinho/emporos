@@ -6,6 +6,7 @@ import { providerFor } from "@/lib/agent-wallet.ts";
 import { PaymentError } from "@/lib/chain/tx.ts";
 import { formatUnits } from "viem";
 import { fromKobo, koboToTokenUnits, toKobo } from "@/lib/money.ts";
+import { escrowOrderId, ESCROW_ADDRESS, releaseAtFor } from "@/lib/escrow/index.ts";
 import { initialSteps, payInCngn, type PayStep, type StepId } from "@/lib/payments.ts";
 import type { FxQuote } from "@/lib/fx/types.ts";
 import type { FxRecord, Order } from "@/lib/types.ts";
@@ -36,6 +37,15 @@ export function usePayOrder() {
       try {
         if (!order.chosen.supplierWallet) throw new Error("This supplier has no payout wallet.");
 
+        // Pay on delivery: lock the money in escrow until the shop confirms the goods arrived.
+        const orderKey = escrowOrderId(order.id);
+        const releaseAt = releaseAtFor(order.chosen.deliveryDays);
+        const escrowArgs = ESCROW_ADDRESS ? { orderKey, releaseAt } : undefined;
+        const escrowRecord = (buyer: string): Partial<Order> =>
+          ESCROW_ADDRESS
+            ? { escrow: { contract: ESCROW_ADDRESS, orderKey, releaseAt: new Date(Number(releaseAt) * 1000).toISOString(), status: "locked", buyer } }
+            : {};
+
         if (mode === "demo") return await simulate(order, by);
 
         if (!publicClient) throw new Error("Celo RPC is not available.");
@@ -48,9 +58,9 @@ export function usePayOrder() {
           onStep("transfer", { status: "active", detail: "Agent session key signing" });
           try {
             const { payWithAltana } = await import("@/lib/altana.ts");
-            const hash = await payWithAltana(business.id, order.chosen.supplierWallet, order.amount);
-            onStep("transfer", { status: "done", hash });
-            const paid = await store.updateOrder(order.id, { status: "paid", paymentTxHash: hash, paidAt: new Date().toISOString(), error: "" });
+            const hash = await payWithAltana(business.id, order.chosen.supplierWallet, order.amount, escrowArgs);
+            onStep("transfer", { status: "done", hash, ...(escrowArgs ? { detail: "Locked until you confirm delivery" } : {}) });
+            const paid = await store.updateOrder(order.id, { status: "paid", paymentTxHash: hash, paidAt: new Date().toISOString(), error: "", ...escrowRecord(agent.address) });
             const spent = fromKobo(toKobo(agent.spent) + toKobo(order.amount));
             setBusiness(await store.saveBusiness({ ...business, agent: { ...agent, spent } }));
             return paid;
@@ -73,9 +83,9 @@ export function usePayOrder() {
           onStep("transfer", { status: "active", detail: "Confirm with your fingerprint or Face ID" });
           try {
             const { payAsOwnerWithAltana } = await import("@/lib/altana.ts");
-            const hash = await payAsOwnerWithAltana(wallet, order.chosen.supplierWallet, order.amount);
-            onStep("transfer", { status: "done", hash });
-            return await store.updateOrder(order.id, { status: "paid", paymentTxHash: hash, paidAt: new Date().toISOString(), error: "" });
+            const hash = await payAsOwnerWithAltana(wallet, order.chosen.supplierWallet, order.amount, escrowArgs);
+            onStep("transfer", { status: "done", hash, ...(escrowArgs ? { detail: "Locked until you confirm delivery" } : {}) });
+            return await store.updateOrder(order.id, { status: "paid", paymentTxHash: hash, paidAt: new Date().toISOString(), error: "", ...escrowRecord(wallet) });
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             onStep("transfer", { status: "error", detail: message });
@@ -95,13 +105,21 @@ export function usePayOrder() {
           onStep(id, patch);
         };
         try {
-          const result = await payInCngn({ signer, publicClient, recipient: order.chosen.supplierWallet, amountNaira: order.amount, onStep: track });
+          const result = await payInCngn({
+            signer,
+            publicClient,
+            recipient: order.chosen.supplierWallet,
+            amountNaira: order.amount,
+            onStep: track,
+            ...(escrowArgs ? { escrow: escrowArgs } : {}),
+          });
           current = await store.updateOrder(order.id, {
             status: "paid",
             paymentTxHash: result.transferHash,
             ...(result.fx ? { fx: result.fx } : {}),
             paidAt: new Date().toISOString(),
             error: "",
+            ...(result.escrowed ? escrowRecord(signer.account.address) : {}),
           });
           if (by === "agent" && business.agent) {
             const spent = fromKobo(toKobo(business.agent.spent) + toKobo(order.amount));
@@ -148,7 +166,15 @@ export function usePayOrder() {
           if (id === "swap") fx.swapTxHash = hash;
           onStep(id, { status: "done", hash });
           if (id === "transfer") {
-            const updated = await store.updateOrder(o.id, { status: "paid", fx, paymentTxHash: hash, paidAt: new Date().toISOString(), simulated: true });
+            const sampleRelease = new Date(Date.now() + (o.chosen.deliveryDays + 2) * 86_400_000).toISOString();
+            const updated = await store.updateOrder(o.id, {
+              status: "paid",
+              fx,
+              paymentTxHash: hash,
+              paidAt: new Date().toISOString(),
+              simulated: true,
+              escrow: { contract: `0x${"e5".repeat(20)}`, orderKey: escrowOrderId(o.id), releaseAt: sampleRelease, status: "locked", buyer: payerAddress },
+            });
             if (payer === "agent" && business!.agent) {
               const spent = fromKobo(toKobo(business!.agent.spent) + toKobo(o.amount));
               setBusiness(await store.saveBusiness({ ...business!, agent: { ...business!.agent, spent } }));

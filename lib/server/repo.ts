@@ -88,6 +88,14 @@ const OrderPatchSchema = z.strictObject({
   simulated: z.boolean().optional(),
   paidAt: z.string().max(40).optional(),
   deliveredAt: z.string().max(40).optional(),
+  escrow: z.strictObject({
+    contract: address,
+    orderKey: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
+    releaseAt: z.string().max(40),
+    status: z.enum(["locked", "released", "refunded", "disputed"]),
+    buyer: address,
+    releaseTxHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/).optional(),
+  }).optional(),
 });
 
 function parse<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -362,4 +370,52 @@ export async function findAgentByWallet(wallet: string): Promise<{ agentId: stri
   if (!row) return null;
   const doc = row.doc as Business;
   return { agentId: doc.agentId!, ...(doc.agentRegistry ? { registry: doc.agentRegistry } : {}), name: doc.name, location: doc.location };
+}
+
+/* Supplier view of pay-on-delivery orders ------------------------------------- */
+
+export interface IncomingPayment {
+  orderId: string;
+  createdAt: string;
+  shopName: string;
+  shopArea: string;
+  item: string;
+  quantity: number;
+  amount: string;
+  deliveryArea: string;
+  deliveryDays: number;
+  supplierWallet: string;
+  escrow: NonNullable<Order["escrow"]>;
+  delivered: boolean;
+}
+
+/** Escrowed orders paying any supplier the user manages. Only what the supplier needs to deliver. */
+export async function listIncomingPayments(user: SessionUser): Promise<IncomingPayment[]> {
+  const sql = await db();
+  const wallets = (await sql`select wallet_address from suppliers where owner_id = ${user.id} and wallet_address <> ''`)
+    .map((r) => (r.wallet_address as string).toLowerCase());
+  if (wallets.length === 0) return [];
+  const rows = await sql`
+    select o.id, o.created_at, o.status, o.doc, b.doc as shop
+    from orders o join businesses b on b.id = o.business_id
+    where o.doc ? 'escrow' and lower(o.doc->'chosen'->>'supplierWallet') = any(${wallets})
+    order by o.created_at desc limit 200`;
+  return rows.map((r) => {
+    const doc = r.doc as Order;
+    const shop = r.shop as Business;
+    return {
+      orderId: r.id as string,
+      createdAt: new Date(r.created_at as string).toISOString(),
+      shopName: shop.name,
+      shopArea: shop.location,
+      item: doc.chosen.itemName,
+      quantity: doc.request.quantity,
+      amount: doc.amount,
+      deliveryArea: doc.request.deliveryArea,
+      deliveryDays: doc.chosen.deliveryDays,
+      supplierWallet: doc.chosen.supplierWallet,
+      escrow: doc.escrow!,
+      delivered: r.status === "delivered",
+    };
+  });
 }

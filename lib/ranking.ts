@@ -1,6 +1,10 @@
 // Turns supplier catalog entries into quotes for a request, ranks them, and explains the pick.
 import { formatNaira, fromKobo, toKobo } from "./money.ts";
+import { hasHistory, reliability, trackLabel, type TrackRecord } from "./reputation.ts";
 import type { Product, PurchaseRequest, Quote, RankedQuote, Recommendation, Supplier } from "./types.ts";
+
+/** Track records keyed by lower-case supplier wallet. */
+export type TrackRecords = Record<string, TrackRecord>;
 
 const STOP_WORDS = new Set([
   "of", "the", "a", "an", "and", "for", "with", "bag", "bags", "sack", "sacks", "carton", "cartons",
@@ -44,7 +48,7 @@ export function servesArea(product: Product, area: string): boolean {
 
 export const MIN_MATCH = 0.5;
 
-export function buildQuotes(request: PurchaseRequest, products: Product[], suppliers: Supplier[]): Quote[] {
+export function buildQuotes(request: PurchaseRequest, products: Product[], suppliers: Supplier[], tracks: TrackRecords = {}): Quote[] {
   const byId = new Map(suppliers.map((supplier) => [supplier.id, supplier]));
   const quotes: Quote[] = [];
   for (const product of products) {
@@ -68,6 +72,7 @@ export function buildQuotes(request: PurchaseRequest, products: Product[], suppl
       stock: product.stock,
       deliveryDays: product.deliveryDays,
       matchScore,
+      ...(supplier.walletAddress && tracks[supplier.walletAddress.toLowerCase()] ? { track: tracks[supplier.walletAddress.toLowerCase()]! } : {}),
     });
   }
   return quotes;
@@ -88,7 +93,8 @@ function failuresFor(request: PurchaseRequest, quote: Quote, product: Product | 
 }
 
 /**
- * Score eligible quotes: price 60%, delivery speed 25%, stock headroom 10%, verified 5%.
+ * Score eligible quotes: price 50%, delivery speed 20%, stock headroom 10%, reliability 20%
+ * (on-chain delivery record, nudged for verified suppliers).
  * Each factor is normalised against the other eligible quotes so the best in class gets full marks.
  */
 export function rankQuotes(request: PurchaseRequest, quotes: Quote[], products: Product[] = []): RankedQuote[] {
@@ -110,8 +116,9 @@ export function rankQuotes(request: PurchaseRequest, quotes: Quote[], products: 
       const speed = (minDays + 1) / (quote.deliveryDays + 1);
       const headroom = Math.min(1, (quote.stock - request.quantity) / Math.max(request.quantity, 1));
       const stock = 0.5 + headroom / 2;
-      const verified = quote.supplierVerified ? 1 : 0;
-      quote.score = Math.round((price * 60 + speed * 25 + stock * 10 + verified * 5) * 10) / 10;
+      // Reliability: on-chain delivery record, nudged up for verified suppliers.
+      const trust = Math.min(1, reliability(quote.track) + (quote.supplierVerified ? 0.1 : 0));
+      quote.score = Math.round((price * 50 + speed * 20 + stock * 10 + trust * 20) * 10) / 10;
     }
   }
 
@@ -127,8 +134,8 @@ function compareTotals(a: Quote, b: Quote): number {
   return diff < 0n ? -1 : diff > 0n ? 1 : 0;
 }
 
-export function recommend(request: PurchaseRequest, products: Product[], suppliers: Supplier[]): Recommendation {
-  const ranked = rankQuotes(request, buildQuotes(request, products, suppliers), products);
+export function recommend(request: PurchaseRequest, products: Product[], suppliers: Supplier[], tracks: TrackRecords = {}): Recommendation {
+  const ranked = rankQuotes(request, buildQuotes(request, products, suppliers, tracks), products);
   const best = ranked.find((quote) => quote.eligible) ?? null;
   return { best, ranked, reasons: best ? explain(request, best, ranked) : explainNone(request, ranked) };
 }
@@ -160,6 +167,7 @@ export function explain(request: PurchaseRequest, best: RankedQuote, ranked: Ran
   reasons.push(`${formatNaira(best.total)} total (${formatNaira(best.unitPrice)} × ${request.quantity} + ${formatNaira(best.deliveryFee)} delivery), ${formatNaira(budgetLeft)} under budget.`);
   reasons.push(`Delivers to ${request.deliveryArea} in ${best.deliveryDays} day(s); your deadline is ${request.deadlineDays}.`);
   reasons.push(`${best.stock} in stock for your ${request.quantity}.`);
+  if (hasHistory(best.track)) reasons.push(`Delivery record on Celo: ${trackLabel(best.track)}.`);
   reasons.push(best.supplierVerified ? "Supplier is verified." : "Supplier is not verified yet; check them before paying.");
   const rejected = ranked.filter((quote) => !quote.eligible);
   if (rejected.length > 0) {

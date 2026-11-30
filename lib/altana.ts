@@ -12,6 +12,7 @@
 import { encodeFunctionData, erc20Abi, getAddress, type Hex } from "viem";
 import { ATTRIBUTION_CODE, CNGN_ADDRESS, USDT_ADDRESS } from "./chain/config.ts";
 import { PaymentError } from "./chain/tx.ts";
+import { encodeEscrow, ESCROW_ADDRESS, openCalls } from "./escrow/index.ts";
 import { koboToTokenUnits, toKobo } from "./money.ts";
 import type { AgentPolicy } from "./types.ts";
 
@@ -78,7 +79,10 @@ export async function grantAltanaSession(
       expiry,
       feeToken: [USDT_ADDRESS, cngn],
       permissions: {
-        calls: [{ to: cngn, signature: "transfer(address,uint256)" }],
+        calls: [
+          { to: cngn, signature: "transfer(address,uint256)" },
+          ...(ESCROW_ADDRESS ? [{ to: ESCROW_ADDRESS, signature: "open(bytes32,address,uint256,uint64)" }] : []),
+        ],
         spend: [{ token: cngn, limit: koboToTokenUnits(toKobo(limits.spendCap), CNGN_DECIMALS), period: limits.period }],
       },
     });
@@ -110,7 +114,16 @@ export function hasAltanaSession(businessId: string): boolean {
 }
 
 /** Agent payment: cNGN transfer from the Altana wallet, signed by the session key, attribution-tagged by the SDK. */
-export async function payWithAltana(businessId: string, recipient: string, amountNaira: string): Promise<Hex> {
+export type EscrowArgs = { orderKey: Hex; releaseAt: bigint };
+
+/** Supplier payment calls: lock in escrow (atomic transfer + open) when configured, else a plain transfer. */
+function paymentCalls(cngn: `0x${string}`, recipient: string, amount: bigint, escrow?: EscrowArgs) {
+  const to = getAddress(recipient);
+  if (escrow && ESCROW_ADDRESS) return openCalls(ESCROW_ADDRESS, cngn, escrow.orderKey, to, amount, escrow.releaseAt);
+  return [{ to: cngn, value: 0n, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, amount] }) }];
+}
+
+export async function payWithAltana(businessId: string, recipient: string, amountNaira: string, escrow?: EscrowArgs): Promise<Hex> {
   const cngn = requireCngn();
   const key = localStorage.getItem(sessionKeyName(businessId)) as Hex | null;
   const stored = localStorage.getItem(sessionName(businessId));
@@ -124,7 +137,7 @@ export async function payWithAltana(businessId: string, recipient: string, amoun
     result = await c.execute({
       session,
       feeToken: [USDT_ADDRESS, cngn],
-      calls: [{ to: cngn, value: 0n, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [getAddress(recipient), amount] }) }],
+      calls: paymentCalls(cngn, recipient, amount, escrow),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -183,7 +196,7 @@ export async function registerAltanaAgentId(
 }
 
 /** Owner-approved payment from the Emporos balance, confirmed with fingerprint / Face ID. */
-export async function payAsOwnerWithAltana(walletAddress: string, recipient: string, amountNaira: string): Promise<Hex> {
+export async function payAsOwnerWithAltana(walletAddress: string, recipient: string, amountNaira: string, escrow?: EscrowArgs): Promise<Hex> {
   const cngn = requireCngn();
   let result;
   try {
@@ -193,7 +206,7 @@ export async function payAsOwnerWithAltana(walletAddress: string, recipient: str
       wallet: admin,
       signer: admin.signer,
       feeToken: [USDT_ADDRESS, cngn],
-      calls: [{ to: cngn, value: 0n, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [getAddress(recipient), amount] }) }],
+      calls: paymentCalls(cngn, recipient, amount, escrow),
     });
   } catch (error) {
     const e = friendly(error);
@@ -201,5 +214,32 @@ export async function payAsOwnerWithAltana(walletAddress: string, recipient: str
   }
   if (result.status === "FAILED") throw new PaymentError("reverted", "The payment failed. Nothing was sent.", result.transactionHash);
   if (!result.transactionHash) throw new PaymentError("unconfirmed", "Payment sent but not confirmed yet. Check your orders before trying again.");
+  return result.transactionHash;
+}
+
+/**
+ * Escrow actions from an Altana wallet, confirmed with fingerprint / Face ID:
+ * the shop confirms delivery or disputes; the supplier claims or cancels.
+ */
+export async function escrowActionWithAltana(
+  walletAddress: string,
+  action: "confirmDelivery" | "dispute" | "claim" | "cancelBySupplier",
+  orderKey: Hex,
+): Promise<Hex> {
+  if (!ESCROW_ADDRESS) throw new Error("Pay-on-delivery isn't switched on.");
+  let result;
+  try {
+    const { c, admin } = await unlockAdmin(walletAddress);
+    result = await c.execute({
+      wallet: admin,
+      signer: admin.signer,
+      feeToken: [USDT_ADDRESS, ...(CNGN_ADDRESS ? [CNGN_ADDRESS] : [])],
+      calls: [{ to: ESCROW_ADDRESS, value: 0n, data: encodeEscrow[action](orderKey) }],
+    });
+  } catch (error) {
+    throw friendly(error);
+  }
+  if (result.status === "FAILED") throw new Error("That didn't go through on Celo. Nothing changed.");
+  if (!result.transactionHash) throw new Error("Sent, but not confirmed yet. Refresh in a minute.");
   return result.transactionHash;
 }

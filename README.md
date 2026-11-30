@@ -38,6 +38,19 @@ Every transaction Emporos signs (supplier payment, USD₮→cNGN swap and approv
 
 ---
 
+## What makes it different: pay on delivery, with a record nobody can fake
+
+Shops won't pay before goods arrive; suppliers won't deliver before they're paid. Emporos locks the payment in an **escrow contract on Celo** (`contracts/EmporosEscrow.sol`):
+
+1. Ordering locks the cNGN for that order. The supplier can see it's there.
+2. The shop taps **Goods arrived** to release it, or it auto-releases a couple of days after the promised date.
+3. **Report a problem** before then freezes it until the arbiter settles it or the supplier refunds.
+4. Every outcome updates the supplier's **on-chain track record** (completed, confirmed, disputed, refunded). The agent ranks suppliers with it (20% of the score) and shows it on every quote. Any shop or agent can read it from the contract.
+
+The contract is dependency-free, compiled with solc 0.8.39 (optimizer 200, EVM paris), and covered by 13 end-to-end tests on an in-memory EVM (`contracts/test/escrow.test.mjs`): funding, duplicate and invalid orders, buyer-only confirmation, the atomic transfer-and-lock path, release timing, disputes ruled both ways, late disputes, supplier refunds, solvency and arbiter control. Smart wallets lock with one atomic `transfer + open`; regular wallets `approve` the exact amount and `fund`.
+
+---
+
 ## How it uses Celo and partner tech
 
 | Technology | Where | What it does |
@@ -55,7 +68,7 @@ Every transaction Emporos signs (supplier payment, USD₮→cNGN swap and approv
 ## How the agent decides
 
 - **Eligibility** (`lib/ranking.ts`): enough stock, meets the deadline, within budget, delivers to the area, has a payout account.
-- **Ranking:** price 60%, delivery speed 25%, stock headroom 10%, verified supplier 5%. Every pick comes with written reasons and the list of quotes it ruled out and why.
+- **Ranking:** price 50%, delivery speed 20%, reliability 20% (on-chain delivery record, nudged for verified suppliers), stock headroom 10%. Every pick comes with written reasons and the list of quotes it ruled out and why.
 - **Auto-pay rules** (`lib/rules.ts`): per-order limit, weekly (or daily) cap, trusted supplier, an active unexpired agent key, the key's own cap, and the supplier on the agent's allowlist. All must pass; otherwise the owner approves.
 - **Safety:** a sent-but-unconfirmed payment keeps its hash and is never resent automatically; swaps approve exactly the amount needed; payments are locked until setup (shop, limit, balance, auto-pay + agent ID) is finished.
 

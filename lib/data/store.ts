@@ -1,4 +1,7 @@
+import type { IncomingPayment } from "../server/repo.ts";
 import type { Business, Order, Product, Supplier } from "../types.ts";
+
+export type { IncomingPayment };
 
 export type StoreMode = "demo" | "live";
 
@@ -10,6 +13,8 @@ export interface Store {
   listSuppliers(): Promise<Supplier[]>;
   /** Suppliers the current user manages from the supplier portal. */
   listMySuppliers(): Promise<Supplier[]>;
+  /** Pay-on-delivery orders paying the suppliers this user manages. */
+  listIncomingPayments(): Promise<IncomingPayment[]>;
   saveSupplier(supplier: Omit<Supplier, "id" | "verified"> & { id?: string }): Promise<Supplier>;
   deleteSupplier(id: string): Promise<void>;
   /** Admins only in live mode. */

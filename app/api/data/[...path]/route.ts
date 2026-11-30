@@ -32,6 +32,8 @@ async function route(method: string, request: Request, ctx: Ctx) {
 
     case "GET suppliers":
       return repo.listSuppliers();
+    case "GET suppliers/mine/incoming":
+      return repo.listIncomingPayments(user);
     case "GET suppliers/mine":
       return repo.listMySuppliers(user);
     case "POST suppliers":

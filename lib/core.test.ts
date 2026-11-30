@@ -108,3 +108,28 @@ test("allowlist and cap on the agent key are enforced", () => {
 test("weeks start on Monday", () => {
   assert.equal(periodStart("weekly", new Date(2026, 10, 22, 15)).getDay(), 1); // Sun 22 Nov → Mon 16 Nov
 });
+
+import { reliability, trackLabel } from "./reputation.ts";
+
+test("reputation: no history is neutral, disputes lower trust, confirmations raise it", () => {
+  const fresh = reliability(undefined);
+  const good = reliability({ completed: 20, confirmed: 19, disputed: 0, refunded: 0 });
+  const bad = reliability({ completed: 5, confirmed: 2, disputed: 4, refunded: 3 });
+  assert.ok(good > fresh && fresh > bad, `${good} > ${fresh} > ${bad}`);
+  assert.equal(trackLabel(undefined), "New supplier");
+  assert.equal(trackLabel({ completed: 20, confirmed: 19, disputed: 1, refunded: 0 }), "20 deliveries · 95% confirmed · 1 disputed");
+});
+
+test("a poor delivery record can flip a close ranking", () => {
+  const close = rice; // Ada (₦1.84m, 2 days) narrowly beats Okon (₦1.83m, 4 days)
+  const base = recommend(close, DEMO_PRODUCTS, DEMO_SUPPLIERS);
+  const winner = base.best!;
+  const runnerUp = base.ranked.find((q) => q.eligible && q.supplierId !== winner.supplierId)!;
+  const tracks = {
+    [winner.supplierWallet.toLowerCase()]: { completed: 4, confirmed: 0, disputed: 6, refunded: 6 },
+    [runnerUp.supplierWallet.toLowerCase()]: { completed: 40, confirmed: 39, disputed: 0, refunded: 0 },
+  };
+  const withRecords = recommend(close, DEMO_PRODUCTS, DEMO_SUPPLIERS, tracks);
+  assert.equal(withRecords.best!.supplierId, runnerUp.supplierId);
+  assert.ok(withRecords.reasons.some((r) => r.includes("Delivery record on Celo")));
+});

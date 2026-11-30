@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/components/AppContext.tsx";
 import { useCeloPublicClient } from "@/components/hooks.ts";
 import { errorText, OrderTimeline, StatusBadge, StepList, TxLink } from "@/components/ui.tsx";
+import { useEscrowAction } from "@/components/useEscrowAction.ts";
 import { usePayOrder } from "@/components/usePayOrder.ts";
 import { addressUrl, liveReadiness, shortAddress } from "@/lib/chain/config.ts";
 import { formatNaira } from "@/lib/money.ts";
@@ -17,12 +18,16 @@ export default function ReceiptPage() {
   const { store, mode, business } = useApp();
   const publicClient = useCeloPublicClient();
   const { pay, steps, running, ownerConnected } = usePayOrder();
+  const escrowAction = useEscrowAction();
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
 
   useEffect(() => {
-    store.getOrder(id).then(setOrder, (e) => setMessage({ text: errorText(e), error: true }));
+    store
+      .getOrder(id)
+      .then((found) => (found ? escrowAction.sync(found) : found))
+      .then(setOrder, (e) => setMessage({ text: errorText(e), error: true }));
   }, [id, store]);
 
   if (order === undefined) return <p className="muted" style={{ marginTop: 24 }}>Loading…</p>;
@@ -67,6 +72,20 @@ export default function ReceiptPage() {
       {message && <div className={`notice ${message.error ? "error" : "ok"}`}>{message.text}</div>}
       {o.error && o.status !== "paid" && o.status !== "delivered" && <div className="notice error" style={{ marginTop: 8 }}>{o.error}</div>}
       {o.simulated && <div className="notice warn" style={{ marginTop: 8 }}>Sample order. No real payment was made.</div>}
+      {o.escrow && (
+        <div className={`notice ${o.escrow.status === "disputed" ? "error" : o.escrow.status === "locked" ? "warn" : "ok"} escrow-note`} style={{ marginTop: 8 }}>
+          {o.escrow.status === "locked" && (
+            <>
+              <strong>🔒 {formatNaira(o.amount)} is locked until delivery.</strong> {o.chosen.supplierName} can see the money is there.
+              Confirm when the goods arrive to release it. If you do nothing, it releases to the supplier on{" "}
+              {new Date(o.escrow.releaseAt).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" })}.
+            </>
+          )}
+          {o.escrow.status === "released" && <><strong>Released.</strong> {o.chosen.supplierName} has been paid.</>}
+          {o.escrow.status === "disputed" && <><strong>Problem reported.</strong> The money stays locked until it&apos;s resolved, or the supplier refunds you.</>}
+          {o.escrow.status === "refunded" && <><strong>Refunded.</strong> The money went back to your balance.</>}
+        </div>
+      )}
 
       <section className="panel">
         <div className="row between">
@@ -165,7 +184,31 @@ export default function ReceiptPage() {
             </button>
           </>
         )}
-        {o.status === "paid" && (
+        {o.status === "paid" && o.escrow?.status === "locked" && (
+          <>
+            <button
+              className="btn primary block"
+              disabled={busy}
+              onClick={() => void act(() => escrowAction.run(o, "confirmDelivery"), `Delivery confirmed. ${o.chosen.supplierName} has been paid.`)}
+            >
+              ✓ Goods arrived: release {formatNaira(o.amount)}
+            </button>
+            {new Date(o.escrow.releaseAt).getTime() > Date.now() && (
+              <button
+                className="btn danger block"
+                disabled={busy}
+                onClick={() => {
+                  if (window.confirm("Report a problem with this delivery? The money stays locked until it's sorted out.")) {
+                    void act(() => escrowAction.run(o, "dispute"), "Problem reported. The money stays locked while it's sorted out.");
+                  }
+                }}
+              >
+                Report a problem
+              </button>
+            )}
+          </>
+        )}
+        {o.status === "paid" && !o.escrow && (
           <button
             className="btn primary block"
             disabled={busy}

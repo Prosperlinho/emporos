@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { getAddress, isAddress } from "viem";
 import { useApp } from "@/components/AppContext.tsx";
+import { IncomingPayments } from "@/components/IncomingPayments.tsx";
 import { errorText } from "@/components/ui.tsx";
 import { formatNaira, isNaira } from "@/lib/money.ts";
 import type { Product, Supplier } from "@/lib/types.ts";
@@ -181,6 +182,8 @@ export default function SupplierPortal() {
                 <p className="small muted">Payments to a wrong address can't be reversed.</p>
               </form>
             </section>
+
+            {current && <IncomingPayments wallet={current.walletAddress} />}
 
             {current && (
               <>

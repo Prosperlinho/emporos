@@ -16,6 +16,7 @@ const SECTIONS = [
   { id: "overview", title: "What Emporos does" },
   { id: "shops", title: "For shop owners" },
   { id: "suppliers", title: "For suppliers" },
+  { id: "escrow", title: "Pay on delivery" },
   { id: "decides", title: "How the agent decides" },
   { id: "safety", title: "Limits and safety" },
   { id: "onchain", title: "On Celo" },
@@ -100,6 +101,20 @@ export default function DocsPage() {
             <p>New suppliers start <b>unverified</b>. Emporos marks suppliers verified after checking the business, which slightly improves their ranking.</p>
           </Section>
 
+          <Section id="escrow" title="Pay on delivery">
+            <p>Shops worry about paying before the goods arrive. Suppliers worry about delivering before they&apos;re paid. Emporos fixes both with a <b>locked payment</b> on Celo.</p>
+            <ol>
+              <li><b>When you order,</b> the money moves into a locked account (an escrow contract). The supplier can see it&apos;s there, so they deliver with confidence.</li>
+              <li><b>When the goods arrive,</b> tap <b>Goods arrived: release</b>. The supplier is paid instantly.</li>
+              <li><b>If you do nothing,</b> the money releases to the supplier automatically a couple of days after the promised delivery date, so suppliers aren&apos;t left waiting.</li>
+              <li><b>If something&apos;s wrong,</b> tap <b>Report a problem</b> before that date. The money stays locked until it&apos;s sorted out, or the supplier refunds you.</li>
+            </ol>
+            <h3>A delivery record nobody can fake</h3>
+            <p>Every outcome is recorded on Celo against the supplier: deliveries completed, confirmed by the shop, disputed and refunded. Emporos shows it next to every quote (&ldquo;41 deliveries · 98% confirmed&rdquo;) and uses it to rank suppliers. Any shop or agent can read the same record straight from the contract.</p>
+            <h3>For suppliers</h3>
+            <p>Your <b>Incoming payments</b> list shows what&apos;s locked for you and when it releases. You can <b>claim</b> once the release date passes, or <b>refund</b> the shop if you can&apos;t deliver.</p>
+          </Section>
+
           <Section id="decides" title="How the agent decides">
             <p>A quote is only considered if it meets every part of the request:</p>
             <ul>
@@ -113,10 +128,10 @@ export default function DocsPage() {
             <table className="lx-table">
               <thead><tr><th>Factor</th><th>Weight</th></tr></thead>
               <tbody>
-                <tr><td>Total price</td><td>60%</td></tr>
-                <tr><td>Delivery speed</td><td>25%</td></tr>
+                <tr><td>Total price</td><td>50%</td></tr>
+                <tr><td>Delivery speed</td><td>20%</td></tr>
+                <tr><td>Reliability (on-chain delivery record, plus verified)</td><td>20%</td></tr>
                 <tr><td>Stock headroom</td><td>10%</td></tr>
-                <tr><td>Verified supplier</td><td>5%</td></tr>
               </tbody>
             </table>
             <p>The recommendation always comes with written reasons, such as how much cheaper it is than the next option, and lists every quote it ruled out and why.</p>
@@ -150,6 +165,7 @@ export default function DocsPage() {
                 <tr><td>Agent IDs</td><td>ERC-8004 Identity Registry <code>0x8004A169FB4a3325136EB29fA0ceB6D2e539a432</code></td></tr>
                 <tr><td>Attribution</td><td>Every Emporos transaction ends with the ERC-8021 tag <code>celo_353ee8cf4cbc</code></td></tr>
                 <tr><td>Emporos balance</td><td>An Altana smart wallet secured by a passkey; auto-pay is an Altana session key with on-chain limits</td></tr>
+                <tr><td>Pay on delivery</td><td>EmporosEscrow contract: locks cNGN per order, releases on confirmation or after the deadline, records each supplier&apos;s delivery history</td></tr>
                 <tr><td>Exchange</td><td>USD₮ → cNGN top-ups via the 0x Swap API</td></tr>
               </tbody>
             </table>

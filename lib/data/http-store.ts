@@ -1,6 +1,6 @@
 // Live store: talks to the app's own /api/data routes (Postgres on Vercel).
 import type { Business, Order, Product, Supplier } from "../types.ts";
-import type { Store } from "./store.ts";
+import type { IncomingPayment, Store } from "./store.ts";
 
 async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/data/${path}`, {
@@ -29,6 +29,7 @@ export const httpStore: Store = {
   },
   listSuppliers: () => api<Supplier[]>("GET", "suppliers"),
   listMySuppliers: () => api<Supplier[]>("GET", "suppliers/mine"),
+  listIncomingPayments: () => api<IncomingPayment[]>("GET", "suppliers/mine/incoming"),
   saveSupplier: (s) => (s.id ? api<Supplier>("PUT", `suppliers/${s.id}`, supplierBody(s)) : api<Supplier>("POST", "suppliers", supplierBody(s))),
   async deleteSupplier(id) {
     await api("DELETE", `suppliers/${id}`);

@@ -112,6 +112,8 @@ export interface Quote {
   stock: number;
   deliveryDays: number;
   matchScore: number;
+  /** On-chain delivery history from the pay-on-delivery escrow, when known. */
+  track?: import("./reputation.ts").TrackRecord;
 }
 
 export interface RankedQuote extends Quote {
@@ -172,4 +174,18 @@ export interface Order {
   error?: string;
   paidAt?: string;
   deliveredAt?: string;
+  /** Pay-on-delivery: the money is locked in the escrow contract until delivery is confirmed. */
+  escrow?: EscrowRecord;
+}
+
+export interface EscrowRecord {
+  contract: string;
+  /** bytes32 order id used on-chain. */
+  orderKey: string;
+  /** ISO time after which the supplier can claim if nobody disputed. */
+  releaseAt: string;
+  status: "locked" | "released" | "refunded" | "disputed";
+  /** Who funded it (the buyer on-chain): an Emporos balance, agent key or wallet. */
+  buyer: string;
+  releaseTxHash?: string;
 }

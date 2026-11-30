@@ -3,6 +3,7 @@
 import { encodeFunctionData, erc20Abi, formatUnits, getAddress, isAddress, type Address, type Hex, type PublicClient } from "viem";
 import { CNGN_ADDRESS, USDT_ADDRESS } from "./chain/config.ts";
 import { assertCelo, PaymentError, requireAttribution, sendTagged, type Signer } from "./chain/tx.ts";
+import { encodeEscrow, ESCROW_ADDRESS } from "./escrow/index.ts";
 import type { FxQuote, FxQuoteError } from "./fx/types.ts";
 import { koboToTokenUnits, toKobo } from "./money.ts";
 import type { FxRecord } from "./types.ts";
@@ -29,8 +30,10 @@ export function initialSteps(): PayStep[] {
 }
 
 export interface PaymentResult {
+  /** The supplier transfer, or the escrow lock when paying on delivery. */
   transferHash: Hex;
   fx?: FxRecord;
+  escrowed?: boolean;
 }
 
 export interface WalletBalances {
@@ -60,6 +63,8 @@ export async function payInCngn(args: {
   recipient: string;
   amountNaira: string;
   onStep: (id: StepId, patch: Partial<PayStep>) => void;
+  /** Lock in the pay-on-delivery escrow instead of paying the supplier directly. */
+  escrow?: { orderKey: Hex; releaseAt: bigint };
 }): Promise<PaymentResult> {
   const { signer, publicClient, onStep } = args;
   const step = (id: StepId, status: StepStatus, extra: Partial<PayStep> = {}) => onStep(id, { status, ...extra });
@@ -159,6 +164,29 @@ export async function payInCngn(args: {
         swapHash,
       );
     }
+  }
+
+  // Pay on delivery: approve exactly this amount to the escrow, then lock it for this order.
+  if (args.escrow && ESCROW_ADDRESS) {
+    const escrow = ESCROW_ADDRESS;
+    step("transfer", "active", { detail: "Locking payment until delivery (confirm in wallet)" });
+    const allowance = await publicClient.readContract({ address: CNGN_ADDRESS, abi: erc20Abi, functionName: "allowance", args: [payer, escrow] });
+    if (allowance < need) {
+      await withStep("transfer", onStep, () =>
+        sendTagged(signer, publicClient, {
+          to: CNGN_ADDRESS!,
+          data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [escrow, need] }),
+        }),
+      );
+    }
+    const lockHash = await withStep("transfer", onStep, () =>
+      sendTagged(signer, publicClient, {
+        to: escrow,
+        data: encodeEscrow.fund(args.escrow!.orderKey, recipient, need, args.escrow!.releaseAt),
+      }),
+    );
+    step("transfer", "done", { hash: lockHash, detail: "Locked until you confirm delivery" });
+    return { transferHash: lockHash, ...(fx ? { fx } : {}), escrowed: true };
   }
 
   step("transfer", "active", { detail: "Confirm in wallet" });

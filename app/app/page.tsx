@@ -9,7 +9,10 @@ import { usePayOrder } from "@/components/usePayOrder.ts";
 import { liveReadiness } from "@/lib/chain/config.ts";
 import { formatNaira, isNaira } from "@/lib/money.ts";
 import { isCompleteRequest, missingFields } from "@/lib/parse.ts";
-import { recommend } from "@/lib/ranking.ts";
+import { recommend, type TrackRecords } from "@/lib/ranking.ts";
+import { hasHistory, trackLabel } from "@/lib/reputation.ts";
+import { DEMO_TRACKS } from "@/lib/seed.ts";
+import { useCeloPublicClient } from "@/components/hooks.ts";
 import { checkRules } from "@/lib/rules.ts";
 import type { Order, ParsedRequest, PurchaseRequest, Recommendation, RuleCheck } from "@/lib/types.ts";
 
@@ -32,6 +35,16 @@ const AUTO_PAY_SECONDS = 5;
 export default function AgentPage() {
   const { mode, store, business, setBusiness } = useApp();
   const { pay, steps, running, ownerConnected } = usePayOrder();
+  const publicClient = useCeloPublicClient();
+
+  /** Delivery records: sample data in sample mode, the escrow contract on the live site. */
+  async function loadTracks(wallets: string[]): Promise<TrackRecords> {
+    if (mode === "demo") return DEMO_TRACKS;
+    if (!publicClient || wallets.length === 0) return {};
+    const { ESCROW_ADDRESS, readTrackRecords } = await import("@/lib/escrow/index.ts");
+    if (!ESCROW_ADDRESS) return {};
+    return readTrackRecords(publicClient, wallets as `0x${string}`[]).catch(() => ({}));
+  }
 
   const [text, setText] = useState("");
   const [parsing, setParsing] = useState(false);
@@ -85,7 +98,8 @@ export default function AgentPage() {
     if (!business) return setError("Set up your business profile in Settings first.");
     try {
       const [products, suppliers, orders] = await Promise.all([store.listProducts(), store.listSuppliers(), store.listOrders()]);
-      const recommendation = recommend(request, products, suppliers);
+      const tracks = await loadTracks(suppliers.map((s) => s.walletAddress).filter(Boolean));
+      const recommendation = recommend(request, products, suppliers, tracks);
       setRec(recommendation);
       if (!recommendation.best) return;
 
@@ -256,6 +270,7 @@ export default function AgentPage() {
               <div className="row small muted" style={{ marginTop: 6 }}>
                 <span>{best.deliveryDays} day(s)</span>·<span>{best.stock} in stock</span>·
                 {best.supplierVerified ? <span className="badge green">Verified</span> : <span className="badge amber">Unverified</span>}
+                <span className={`badge ${hasHistory(best.track) ? "" : "amber"}`} title="Delivery record kept on Celo by the pay-on-delivery escrow">{trackLabel(best.track)}</span>
               </div>
             </div>
           )}
@@ -275,6 +290,7 @@ export default function AgentPage() {
                     </div>
                     <div className="small muted">
                       {q.deliveryDays}d · {q.stock} in stock · {formatNaira(q.unitPrice)}/{q.unit}
+                      {` · ${trackLabel(q.track)}`}
                       {q.eligible ? ` · score ${q.score}` : ""}
                     </div>
                     {!q.eligible && <div className="small" style={{ color: "var(--danger)" }}>{q.failures.join("; ")}</div>}
