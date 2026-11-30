@@ -138,30 +138,34 @@ export default function ReceiptPage() {
 
       <section className="panel">
         <h2>Why Emporos chose {o.chosen.supplierName}</h2>
-        <ul className="reasons">{o.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-        <h3 className="small muted" style={{ margin: "14px 0 6px" }}>Rule check</h3>
-        {o.ruleCheck.withinRules ? (
-          <p className="small" style={{ color: "var(--green)" }}>Within all spending rules.</p>
-        ) : (
-          <ul className="reasons">{o.ruleCheck.violations.map((v) => <li key={v}>{v}</li>)}</ul>
-        )}
-        {o.alternatives.length > 0 && (
-          <>
-            <h3 className="small muted" style={{ margin: "14px 0 6px" }}>Other quotes considered</h3>
-            <table className="simple">
-              <thead><tr><th>Supplier</th><th>Total</th><th>Result</th></tr></thead>
-              <tbody>
-                {o.alternatives.map((q) => (
-                  <tr key={q.productId}>
-                    <td>{q.supplierName}</td>
-                    <td>{formatNaira(q.total)}</td>
-                    <td className="small">{q.eligible ? `eligible, score ${q.score}` : q.failures.join("; ")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        )}
+        <ul className="reasons">{o.reasons.slice(0, 3).map((r) => <li key={r}>{r}</li>)}</ul>
+        <details className="tech">
+          <summary>How Emporos decided</summary>
+          {o.reasons.length > 3 && <ul className="reasons">{o.reasons.slice(3).map((r) => <li key={r}>{r}</li>)}</ul>}
+          <h3 className="small muted" style={{ margin: "14px 0 6px" }}>Your limits</h3>
+          {o.ruleCheck.withinRules ? (
+            <p className="small">Within your weekly limit and trusted suppliers, so Emporos could pay on its own.</p>
+          ) : (
+            <ul className="reasons">{o.ruleCheck.violations.map((v) => <li key={v}>{v.charAt(0).toUpperCase() + v.slice(1)}</li>)}</ul>
+          )}
+          {o.alternatives.length > 0 && (
+            <>
+              <h3 className="small muted" style={{ margin: "14px 0 6px" }}>Other quotes</h3>
+              <table className="simple">
+                <thead><tr><th>Supplier</th><th>Total</th><th></th></tr></thead>
+                <tbody>
+                  {o.alternatives.map((q) => (
+                    <tr key={q.productId}>
+                      <td>{q.supplierName}</td>
+                      <td>{formatNaira(q.total)}</td>
+                      <td className="small">{q.eligible ? "Also OK, but not the best" : q.failures.join("; ")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+        </details>
       </section>
 
       {(running || steps.some((s) => s.status !== "pending")) && (

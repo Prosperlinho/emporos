@@ -7,8 +7,24 @@ import type { PayStep } from "@/lib/payments.ts";
 import type { SetupStep } from "@/lib/setup.ts";
 import type { OrderStatus } from "@/lib/types.ts";
 
+// Technical messages -> plain words with a next step. Order matters: first match wins.
+const FRIENDLY: [RegExp, string][] = [
+  [/user (rejected|denied)|rejected the request|request rejected|cancelled|canceled|NotAllowedError/i, "Cancelled. Nothing was sent. Tap the button again when you're ready."],
+  [/insufficient funds|exceeds balance|not enough (celo|gas)|gas required exceeds/i, "Not enough balance to cover this, including the small network fee. Add money and try again."],
+  [/failed to fetch|networkerror|network request failed|load failed|ECONNRESET|ETIMEDOUT/i, "Couldn't reach the network. Check your internet connection and try again."],
+  [/timed? ?out|timeout/i, "That took too long. Check your connection and try again. If you were paying, check Orders first so nothing is paid twice."],
+  [/chain mismatch|wrong network|switch (your )?(wallet|network)|chain id/i, "Your wallet is on the wrong network. Switch it to Celo and try again."],
+  [/connector not connected|no wallet|connect (a|your) wallet/i, "Connect your wallet first (top right)."],
+  [/sign in to continue|unauthori[sz]ed|401/i, "Please sign in again."],
+  [/HTTP 5\d\d|internal server error|something went wrong/i, "Something went wrong on our side. Try again in a moment."],
+];
+
 export function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  const raw = error instanceof Error ? error.message : String(error);
+  for (const [pattern, friendly] of FRIENDLY) if (pattern.test(raw)) return friendly;
+  // Long technical dumps (stack traces, hex, JSON) are cut to their first sentence.
+  const first = raw.split(/\n|(?<=\.)\s+(?=[A-Z])|Request Arguments:|Details:|Version:/)[0]!.trim();
+  return first.length > 220 ? `${first.slice(0, 200)}…` : first || "Something went wrong. Try again.";
 }
 
 export function TxLink({ hash, simulated, label }: { hash?: string | undefined; simulated?: boolean | undefined; label?: string }) {
@@ -56,7 +72,7 @@ const STEP_ICON: Record<PayStep["status"], string> = { pending: "", active: "…
 export function StepList({ steps, simulated }: { steps: PayStep[]; simulated?: boolean }) {
   return (
     <ol className="steps">
-      {steps.map((step) => (
+      {steps.filter((step) => step.status !== "skipped").map((step) => (
         <li key={step.id} data-status={step.status}>
           <span className="s-icon" aria-hidden="true">{STEP_ICON[step.status]}</span>
           <div>

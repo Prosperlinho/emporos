@@ -226,3 +226,13 @@ details.tech summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .group-card.light .group-meter span { background: #454545; }
 .group-start { margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: 14px; }
 @media (prefers-reduced-motion: reduce) { .group-meter span { transition: none; } }
+
+/* Plain-language helpers */
+.topbar-help { color: var(--muted); font-size: 13px; text-decoration: none; padding: 6px 4px; }
+.topbar-help:hover { color: var(--text); }
+.how-steps { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; counter-reset: how; }
+@media (min-width: 640px) { .how-steps { grid-template-columns: repeat(3, 1fr); } }
+.how-steps li { counter-increment: how; display: grid; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, 0.02); }
+.how-steps li::before { content: counter(how); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 700; }
+.how-steps b { font-size: 15px; }
+.how-steps span { color: var(--muted); font-size: 13.5px; line-height: 1.5; }

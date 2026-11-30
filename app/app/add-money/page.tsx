@@ -6,6 +6,7 @@ import { formatUnits } from "viem";
 import { useApp } from "@/components/AppContext.tsx";
 import { useBalances } from "@/components/hooks.ts";
 import { errorText } from "@/components/ui.tsx";
+import { WithdrawPanel } from "@/components/WithdrawPanel.tsx";
 
 export default function AddMoneyPage() {
   const { mode, business, store, setBusiness } = useApp();
@@ -50,7 +51,7 @@ export default function AddMoneyPage() {
   if (mode === "demo") {
     return (
       <section className="page-head">
-        <h1>Add money</h1>
+        <h1>Money</h1>
         <p>With sample data there&apos;s nothing to add. Your sample balance is already funded. <Link href="/app">Back to Buy</Link></p>
       </section>
     );
@@ -59,8 +60,8 @@ export default function AddMoneyPage() {
   return (
     <>
       <section className="page-head">
-        <h1>Add money</h1>
-        <p>Your Emporos balance pays suppliers. Top it up with naira (cNGN).</p>
+        <h1>Money</h1>
+        <p>Your Emporos balance pays suppliers. Add money in, or send it out.</p>
       </section>
 
       {message && <div className={`notice ${message.error ? "error" : "ok"}`}>{message.text}</div>}
@@ -110,6 +111,8 @@ export default function AddMoneyPage() {
             </ul>
             <p className="small muted" style={{ marginTop: 10 }}>Paying in by bank transfer is coming.</p>
           </section>
+
+          <WithdrawPanel wallet={address} />
         </>
       )}
     </>

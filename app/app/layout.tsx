@@ -44,6 +44,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <span>emporos</span>
         </Link>
         <div className="topbar-right">
+          <Link href="/docs" className="topbar-help" title="How Emporos works">Help</Link>
           {mode === "demo" ? (
             <span className="badge amber" title="Example suppliers; no real payments">
               <span className="dot" /> Sample

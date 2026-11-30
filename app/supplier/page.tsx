@@ -7,6 +7,7 @@ import { getAddress, isAddress } from "viem";
 import { useApp } from "@/components/AppContext.tsx";
 import { IncomingPayments } from "@/components/IncomingPayments.tsx";
 import { SupplierGroups } from "@/components/SupplierGroups.tsx";
+import { WithdrawPanel } from "@/components/WithdrawPanel.tsx";
 import { errorText } from "@/components/ui.tsx";
 import { formatNaira, isNaira } from "@/lib/money.ts";
 import type { Product, Supplier } from "@/lib/types.ts";
@@ -137,8 +138,13 @@ export default function SupplierPortal() {
       <main className="shell">
         <section className="page-head">
           <h1>Sell to shops</h1>
-          <p>List what you sell, your price and how fast you deliver. Shops order through Emporos and you get paid in naira, straight away.</p>
+          <p>Shops order from you through Emporos and pay in naira. You don&apos;t need to know anything about crypto.</p>
         </section>
+        <ol className="how-steps">
+          <li><b>List what you sell</b><span>Price, stock, how fast you deliver, and where.</span></li>
+          <li><b>A shop orders</b><span>Their payment is locked for you straight away. You can see it&apos;s there.</span></li>
+          <li><b>Deliver, get paid</b><span>The shop confirms it arrived and the money is yours. Cash out to your bank via any exchange.</span></li>
+        </ol>
 
         {needsLogin ? (
           <section className="panel">
@@ -195,6 +201,13 @@ export default function SupplierPortal() {
 
             {current && <IncomingPayments wallet={current.walletAddress} />}
             {current && <SupplierGroups />}
+            {current?.walletAddress && mode === "live" && (
+              <WithdrawPanel
+                wallet={current.walletAddress as `0x${string}`}
+                title="Cash out"
+                intro="Send your earnings to your exchange account to turn them into naira in your bank. This works for payout accounts created here with your fingerprint; if you use your own wallet app, send from that app instead."
+              />
+            )}
 
             {current && (
               <>

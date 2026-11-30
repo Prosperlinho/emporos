@@ -44,7 +44,9 @@ export default function OrdersPage() {
                   <StatusBadge status={order.status} />
                 </div>
                 <OrderTimeline status={order.status} />
-                {order.fx && <div className="small muted">FX 1 USD₮ = {order.fx.rate} cNGN ({order.fx.provider})</div>}
+                {order.escrow?.status === "locked" && <div className="small">🔒 Locked until delivery. Tap to confirm when it arrives.</div>}
+                {order.escrow?.status === "disputed" && <div className="small" style={{ color: "var(--danger)" }}>Problem reported. Money stays locked.</div>}
+                {order.escrow?.status === "released" && <div className="small muted">Supplier paid ✓</div>}
               </Link>
               {order.paymentTxHash && (
                 <div className="small">

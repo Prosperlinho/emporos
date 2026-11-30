@@ -216,7 +216,8 @@ export default function AgentPage() {
 
   const missing = fields ? missingFields(fields) : [];
   const best = rec?.best ?? null;
-  const visible = rec ? (showAll ? rec.ranked : rec.ranked.slice(0, 4)) : [];
+  const visible = rec?.ranked ?? [];
+  const [allReasons, setAllReasons] = useState(false);
 
   return (
     <>
@@ -284,7 +285,6 @@ export default function AgentPage() {
         <section className="panel">
           <div className="row between">
             <h2>Understood</h2>
-            {parseSource && <span className="badge">{parseSource === "llm" ? "AI parsed" : "Rule parsed"}</span>}
           </div>
           
           <form
@@ -345,8 +345,13 @@ export default function AgentPage() {
             </div>
           )}
           <ul className="reasons">
-            {rec.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+            {(allReasons ? rec.reasons : rec.reasons.slice(0, 2)).map((reason) => <li key={reason}>{reason}</li>)}
           </ul>
+          {rec.reasons.length > 2 && (
+            <button className="link-btn small" type="button" onClick={() => setAllReasons(!allReasons)}>
+              {allReasons ? "Fewer reasons" : "Why? See all reasons"}
+            </button>
+          )}
           {(groupsHere.length > 0 || startOffer || startedGroup) && fields && isCompleteRequest(fields) && (
             <div className="stack" style={{ marginTop: 14 }}>
               <h3 className="small muted" style={{ margin: 0 }}>Or buy together</h3>
@@ -385,29 +390,26 @@ export default function AgentPage() {
             />
           )}
 
-          {rec.ranked.length > 0 && (
+          {rec.ranked.length > 1 && (
             <>
-              <h3 className="small muted" style={{ margin: "16px 0 8px" }}>All quotes ({rec.ranked.length})</h3>
-              <ul className="list">
-                {visible.map((q) => (
-                  <li key={q.productId} className={`item ${q.eligible ? "" : "out"}`}>
-                    <div className="row between">
-                      <span className="item-title">{q.supplierName}</span>
-                      <strong>{formatNaira(q.total)}</strong>
-                    </div>
-                    <div className="small muted">
-                      {q.deliveryDays}d · {q.stock} in stock · {formatNaira(q.unitPrice)}/{q.unit}
-                      {` · ${trackLabel(q.track)}`}
-                      {q.eligible ? ` · score ${q.score}` : ""}
-                    </div>
-                    {!q.eligible && <div className="small" style={{ color: "var(--danger)" }}>{q.failures.join("; ")}</div>}
-                  </li>
-                ))}
-              </ul>
-              {rec.ranked.length > 4 && (
-                <button className="link-btn small" type="button" onClick={() => setShowAll(!showAll)} style={{ marginTop: 8 }}>
-                  {showAll ? "Show fewer" : `Show all ${rec.ranked.length}`}
-                </button>
+              <button className="link-btn small" type="button" onClick={() => setShowAll(!showAll)} style={{ marginTop: 14 }}>
+                {showAll ? "Hide other quotes" : `Compare all ${rec.ranked.length} quotes`}
+              </button>
+              {showAll && (
+                <ul className="list" style={{ marginTop: 8 }}>
+                  {visible.map((q) => (
+                    <li key={q.productId} className={`item ${q.eligible ? "" : "out"}`}>
+                      <div className="row between">
+                        <span className="item-title">{q.supplierName}</span>
+                        <strong>{formatNaira(q.total)}</strong>
+                      </div>
+                      <div className="small muted">
+                        Arrives in {q.deliveryDays} day{q.deliveryDays === 1 ? "" : "s"} · {q.stock} in stock · {trackLabel(q.track)}
+                      </div>
+                      {!q.eligible && <div className="small" style={{ color: "var(--danger)" }}>Not chosen: {q.failures.join("; ")}</div>}
+                    </li>
+                  ))}
+                </ul>
               )}
             </>
           )}

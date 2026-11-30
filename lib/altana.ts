@@ -243,3 +243,26 @@ export async function escrowActionWithAltana(
   if (!result.transactionHash) throw new Error("Sent, but not confirmed yet. Refresh in a minute.");
   return result.transactionHash;
 }
+
+/**
+ * Send money out of an Emporos balance / payout account to any Celo address
+ * (e.g. an exchange deposit address to cash out). Confirmed with fingerprint / Face ID.
+ */
+export async function sendFromAltana(walletAddress: string, token: `0x${string}`, to: string, amount: bigint): Promise<Hex> {
+  if (amount <= 0n) throw new Error("Enter an amount to send.");
+  let result;
+  try {
+    const { c, admin } = await unlockAdmin(walletAddress);
+    result = await c.execute({
+      wallet: admin,
+      signer: admin.signer,
+      feeToken: [USDT_ADDRESS, ...(CNGN_ADDRESS ? [CNGN_ADDRESS] : [])],
+      calls: [{ to: token, value: 0n, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [getAddress(to), amount] }) }],
+    });
+  } catch (error) {
+    throw friendly(error);
+  }
+  if (result.status === "FAILED") throw new Error("The transfer failed. Nothing was sent.");
+  if (!result.transactionHash) throw new Error("Sent, but not confirmed yet. Check your balance in a minute before trying again.");
+  return result.transactionHash;
+}

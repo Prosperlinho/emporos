@@ -53,35 +53,42 @@ export const localSessionKeyProvider: AgentWalletProvider = {
     return createWalletClient({ account, chain: celo, transport: http(process.env.NEXT_PUBLIC_CELO_RPC_URL || undefined) });
   },
   async revoke(businessId, policy, owner, publicClient) {
-    const hashes: Hex[] = [];
-    const key = localStorage.getItem(keyName(businessId)) as Hex | null;
-    if (key) {
-      const signer = this.signer(businessId, policy);
-      const agent = signer.account.address;
-      // Sweep tokens first (they need gas), then CELO minus the fee.
-      for (const token of [CNGN_ADDRESS, USDT_ADDRESS].filter(Boolean) as Address[]) {
-        const balance = await publicClient.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [agent] });
-        if (balance > 0n) {
-          hashes.push(
-            await sendTagged(signer, publicClient, {
-              to: token,
-              data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [owner, balance] }),
-            }),
-          );
-        }
-      }
-      const celoBalance = await publicClient.getBalance({ address: agent });
-      const gasPrice = await publicClient.getGasPrice();
-      // Tagged calldata costs a little over 21k gas; leave a margin.
-      const fee = 40_000n * gasPrice * 2n;
-      if (celoBalance > fee) {
-        hashes.push(await sendTagged(signer, publicClient, { to: owner, data: "0x", value: celoBalance - fee }));
-      }
-      localStorage.removeItem(keyName(businessId));
-    }
+    const key = localStorage.getItem(keyName(businessId));
+    if (!key) return [];
+    const hashes = await withdrawLocalAgent(businessId, policy, owner, publicClient);
+    localStorage.removeItem(keyName(businessId));
     return hashes;
   },
 };
+
+/**
+ * Move everything in the browser agent wallet back to `owner`, keeping auto-pay switched on.
+ * Tokens first (they need gas), then CELO minus the network fee.
+ */
+export async function withdrawLocalAgent(businessId: string, policy: AgentPolicy, owner: Address, publicClient: PublicClient): Promise<Hex[]> {
+  const hashes: Hex[] = [];
+  const signer = localSessionKeyProvider.signer(businessId, policy);
+  const agent = signer.account.address;
+  for (const token of [CNGN_ADDRESS, USDT_ADDRESS].filter(Boolean) as Address[]) {
+    const balance = await publicClient.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [agent] });
+    if (balance > 0n) {
+      hashes.push(
+        await sendTagged(signer, publicClient, {
+          to: token,
+          data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [owner, balance] }),
+        }),
+      );
+    }
+  }
+  const celoBalance = await publicClient.getBalance({ address: agent });
+  const gasPrice = await publicClient.getGasPrice();
+  // Tagged calldata costs a little over 21k gas; leave a margin.
+  const fee = 40_000n * gasPrice * 2n;
+  if (celoBalance > fee) {
+    hashes.push(await sendTagged(signer, publicClient, { to: owner, data: "0x", value: celoBalance - fee }));
+  }
+  return hashes;
+}
 
 export const altanaProvider: AgentWalletProvider = {
   id: "altana",

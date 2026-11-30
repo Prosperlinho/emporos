@@ -115,6 +115,24 @@ export default function SettingsPage() {
     }
   }
 
+  /** Browser agent wallet: send its money back to the connected wallet, keeping auto-pay on. */
+  async function withdrawAgent() {
+    if (!business?.agent) return;
+    setBusy(true);
+    try {
+      if (!ownerAddress || !publicClient) throw new Error("Connect your main wallet (top right) so the money has somewhere to go.");
+      if (!window.confirm(`Move everything in the auto-pay wallet back to ${shortAddress(ownerAddress)}? Auto-pay stays on, but it can't pay anyone until you add money again.`)) return;
+      say("agent", "Moving your money back…");
+      const { withdrawLocalAgent } = await import("@/lib/agent-wallet.ts");
+      const hashes = await withdrawLocalAgent(business.id, business.agent, ownerAddress, publicClient);
+      say("agent", hashes.length ? `Done. Your money is back in ${shortAddress(ownerAddress)}.` : "There was nothing to move.");
+    } catch (e) {
+      say("agent", errorText(e), true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function revokeAgent() {
     if (!business?.agent) return;
     const isAltana = business.agent.provider === "altana";
@@ -354,8 +372,13 @@ export default function SettingsPage() {
                 )}
               </>
             )}
+            {mode === "live" && agent.provider === "local-session-key" && (
+              <button className="btn block" style={{ marginTop: 12 }} disabled={busy} onClick={() => void withdrawAgent()}>
+                Move money back to my wallet
+              </button>
+            )}
             <button className="btn danger block" style={{ marginTop: 12 }} disabled={busy} onClick={() => void revokeAgent()}>Turn off auto-pay</button>
-            
+
           </>
         ) : mode === "live" && !business?.altanaWallet ? (
           <>
