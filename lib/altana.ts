@@ -39,7 +39,16 @@ function requireCngn() {
 function friendly(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
   if (/NotAllowed|abort|cancel/i.test(message)) return new Error("Cancelled. Tap the button to try again.");
-  return new Error(message.slice(0, 400));
+  if (/fee|insufficient|short by|not enough|balance/i.test(message)) {
+    return new Error("Not enough fee credit or balance. Add about $1 of USD₮ (and the naira you want to spend) on the Money page, then try again.");
+  }
+  if (/no (passkey|credential)|not found.*passkey|recover/i.test(message)) {
+    return new Error("This phone doesn't have the fingerprint for that account. Use the phone you set it up on, or sign in there.");
+  }
+  if (/RPC Request failed|relay/i.test(message)) {
+    return new Error("The payment service didn't accept that right now. Wait a minute and try again. Nothing was sent.");
+  }
+  return new Error(message.slice(0, 300));
 }
 
 /** Step 1: create (or recover) the owner's passkey-secured Altana wallet. Returns its address to fund. */
