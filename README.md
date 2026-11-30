@@ -4,7 +4,17 @@
 
 🔗 **Live:** https://emporos-mu.vercel.app · **Try it without a wallet:** https://emporos-mu.vercel.app/app?demo=1 · **Agent directory:** https://emporos-mu.vercel.app/agents
 
-Small shops in Nigeria restock by phoning suppliers, comparing prices in their heads and paying in cash or by transfer. Emporos is a restocking agent that does that work: the owner types a request the way they'd text a supplier, and the agent finds the best quote, explains why, and pays the supplier in cNGN. It pays on its own within a weekly limit the owner sets; anything over that waits for the owner's fingerprint.
+Small shops in Nigeria restock by phoning suppliers, comparing prices in their heads and paying in cash or by transfer. Emporos is a restocking agent that does that work: the owner types or **speaks** a request the way they'd tell a supplier, and the agent finds the best quote, explains why, and pays the supplier in cNGN. It pays on its own within a weekly limit the owner sets; anything over that waits for the owner's fingerprint.
+
+**What's different from other procurement agents:**
+
+| | |
+| --- | --- |
+| 🔒 **Pay on delivery, enforced by a contract** | Payment is locked in an escrow on Celo until the shop confirms the goods arrived, and every outcome builds the supplier's **on-chain delivery record**, which drives the ranking. |
+| 🤝 **Buy together** | Nearby shops pool the same item to reach a supplier's wholesale price, via share links built for WhatsApp trader groups. Nothing is paid unless the group fills. |
+| 🎙 **Voice orders in Pidgin, Yoruba, Hausa, Igbo or English** | "Abeg I need 30 bags of rice, no pass 1.5 million…" becomes a structured order. |
+| 📈 **Thinks ahead** | Price trends and alerts per item, and "restock soon" from each shop's own reorder rhythm. |
+| 👆 **No crypto knowledge needed** | Fingerprint / Face ID sign-up, a naira "Emporos balance", limits locked on-chain with Altana. |
 
 ---
 
@@ -17,8 +27,11 @@ Small shops in Nigeria restock by phoning suppliers, comparing prices in their h
    - **compare** four suppliers on price, delivery time and stock, ruling out ones that miss the deadline or lack stock,
    - **explain** its pick in plain language,
    - **pay automatically** because the order is inside the weekly limit and the supplier is trusted (a 5-second countdown you can stop).
-4. Open **Orders** to see the receipt: why that supplier, the rule check, every alternative considered, and proof of payment.
-5. Try one over the limit (e.g. *"100 bags of rice, under ₦5m, Lagos, 5 days"*) to see the **approval** path.
+4. Open the receipt: the money is **locked until delivery**. Tap **Goods arrived: release** to pay the supplier, or **Report a problem**. Quotes show each supplier's delivery record ("41 deliveries · 98% confirmed").
+5. Ask for **"40 bags of rice, under ₦2m, Lagos, 5 days"** and join the sample **group order** under "Or buy together": your 40 fills it (200/200), then **Pay my share** at the bulk price. Or open the invite page: https://emporos-mu.vercel.app/g/rice-lagos-sample
+6. Tap **🎙 Speak your order** and say an order in Pidgin or English.
+7. On the Buy page, see **Restock soon** (rice every ~9 days) and the **price trend** tile under a recommendation; set a price alert.
+8. Try one over the limit (e.g. *"100 bags of rice, under ₦5m, Lagos, 5 days"*) to see the **approval** path.
 
 Sample mode uses fictional suppliers and simulated payments. The live site does the same with real suppliers and real cNGN on Celo mainnet.
 
@@ -33,6 +46,7 @@ Sample mode uses fictional suppliers and simulated payments. The live site does 
 | ERC-8021 attribution tag on that transaction | calldata ends with `celo_353ee8cf4cbc` (open the tx on Celoscan → Input Data) |
 | Agent registration document (tokenURI) | [`/api/agent-registration?wallet=0x0120…af92`](https://emporos-mu.vercel.app/api/agent-registration?wallet=0x012075c3729c5CBf03227e287EF8aa381c34af92) |
 | Public directory of registered agents | https://emporos-mu.vercel.app/agents |
+| Live configuration (no secrets) | https://emporos-mu.vercel.app/api/status |
 | Pay-on-delivery escrow (EmporosEscrow) | [`0xa056f5c60ac2c9bfa7ac51ece0b0dd76b0a779c5`](https://celoscan.io/address/0xa056f5c60ac2c9bfa7ac51ece0b0dd76b0a779c5), token cNGN, deployed in [`0xcf428772…ad82c`](https://celoscan.io/tx/0xcf428772b04e6933c43a286fd3607078b5d2c64ff29e91149c847d61f18ad82c) with the attribution tag |
 
 Every transaction Emporos signs (supplier payment, USD₮→cNGN swap and approval, agent registration, session grant/revoke, wallet sweep) carries the attribution suffix. A transaction cannot be sent without the code configured.
@@ -111,6 +125,10 @@ Tap **Speak your order** and say it in **Nigerian Pidgin, Yoruba, Hausa, Igbo or
 - **Supplier recipients are checked by Emporos**, not on-chain: Altana restricts the contract and function (`cNGN.transfer`) and the amount, not the recipient.
 - **Textile FX** is an interface stub (no public API docs at build time); 0x is used for swaps.
 - Two passkey prompts exist (sign-in and the Altana balance) because they are separate systems.
+- **Escrow disputes are settled by one arbiter** (the deployer's wallet) for now. A multi-party or reputation-weighted resolution is future work.
+- **Group pledges are not binding.** A member can fail to pay when a group fills; the supplier then delivers to those who paid.
+- **Voice orders take ~10–15 s** (Gemini transcribes and translates the audio), and were tested with synthetic voices; real accents in noisy shops need field testing.
+- **Price history starts when suppliers list.** Trends on the live site fill in over time; sample mode shows 40 days.
 
 ---
 

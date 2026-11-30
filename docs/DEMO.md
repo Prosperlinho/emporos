@@ -1,34 +1,42 @@
-# Emporos demo script (about 3 minutes)
+# Emporos demo script (about 4 minutes)
 
-For a recorded video or a live pitch. Speak in the shop owner's voice; show the chain only at the end.
+For a recorded video or a live pitch. Tell it as Mama Tunde's story; show the chain at the end.
+Use sample mode for 0:00–3:00 (no wallet needed), then the live site.
 
 ## 0:00 · The problem (15s)
-"Mama Tunde runs a provisions shop in Surulere. Every week she phones four suppliers, compares prices in her head and pays by transfer. Emporos does that for her."
+"Mama Tunde runs a provisions shop in Surulere. Every week she phones suppliers, compares prices in her head, and pays before the goods arrive, hoping they do. Emporos does that work for her, and makes paying safe."
 
-Show the landing page and scroll slowly: the device turns and splits into the shop's phone and the supplier's terminal; the statement lights up word by word.
+Scroll the landing page slowly: the device turns and splits into the shop's phone and the supplier's terminal; the statement lights up word by word. Click **Try with sample data**.
 
-## 0:20 · Ask (30s)
-Click **Try with sample data**. Type or tap:
-> 50 bags of rice, under ₦2m, Lagos, 5 days
+## 0:25 · She speaks the order (30s)
+Tap **🎙 Speak your order** and say, in Pidgin:
+> Abeg I need fifty bags of rice, no pass two million naira, make e reach Lagos before five days.
 
-Point at **Understood**: item, quantity, budget, area, deadline, pulled from one sentence. Optionally show a harder one:
-> abeg send 30 jerrycan groundnut oil to Abuja, 1.5m max, next week
+Point at **You said (Pidgin): …** and **Understood**: item, quantity, budget, area, deadline from one voice note.
 
-## 0:50 · Compare and explain (35s)
-Point at the recommendation: **Ada Grains, ₦1,840,000**. Read two reasons aloud ("cheapest eligible quote", "delivers in 2 days; your deadline is 5"). Show **All quotes**: Sahel ruled out for missing the deadline, Delta for not enough stock.
+## 0:55 · Best supplier, with reasons (35s)
+Point at **Ada Grains, ₦1,840,000** and its badge **41 deliveries · 98% confirmed**. Read two reasons aloud. Open **All quotes**: Sahel Foods ruled out for missing the deadline and with a poor delivery record; Delta for stock.
+Point at the **price tile**: "Rice is up 6.7% in 30 days." Tap **Set alert**.
 
-## 1:25 · Pay within the limit (25s)
-"It's under her weekly limit and Ada Grains is trusted, so Emporos pays on its own." Let the 5-second countdown run. Show the steps finishing and **View receipt**: why this supplier, rule check, every alternative, proof of payment.
+## 1:30 · Pay on delivery (35s)
+"It's under her weekly limit and Ada is trusted, so Emporos pays on its own." Let the countdown run. Open the receipt:
+**🔒 ₦1,840,000 is locked until delivery.** "Ada can see the money is there. Mama Tunde taps **Goods arrived** when the rice comes, and only then is Ada paid. If something's wrong, **Report a problem** freezes it." Tap **Goods arrived: release**.
 
-## 1:50 · Over the limit (20s)
-Ask for something larger, e.g. *100 bags of rice, under ₦5m, Lagos, 5 days*. Show **Emporos needs your OK** with the exact reasons. On the live site this is one fingerprint tap.
+## 2:05 · Buy together (40s)
+Back on Buy, ask for *40 bags of rice, under ₦2m, Lagos, 5 days*. Under **Or buy together**: "4 shops nearby have pledged 160 of 200 bags at ₦34,000 instead of ₦36,500." Join with 40: the group fills. Tap **Pay my share**: each shop's share is locked separately until its own delivery.
+Show **Share on WhatsApp** and the invite page (`/g/rice-lagos-sample`): "This is how traders already coordinate."
 
-## 2:10 · Built on Celo (40s)
+## 2:45 · Never run out (15s)
+On the Buy page: **Restock soon · rice every ~9 days · due in 1 day · Reorder**. One tap fills her usual order.
+
+## 3:00 · Built on Celo (50s)
 Switch to the live site:
 - **Sign up** at `/start`: shop name, weekly limit, fingerprint. No wallet, no seed phrase.
-- **Account → Auto-pay**: the limit is locked on-chain with an Altana session key (only `cNGN.transfer`, capped, expiring).
+- **Account → Auto-pay:** the weekly limit is locked on-chain with an Altana session key.
 - **Agent directory** (`/agents`): agent **#10142**, registered in the ERC-8004 Identity Registry.
-- Open the [registration transaction](https://celoscan.io/tx/0x9afc5ea2283e96387d1516c812d0d49344f3a9adabd1fa52ee9e99a41323f119) and point at the input data ending in `celo_353ee8cf4cbc`: every Emporos transaction is attribution-tagged.
+- **Escrow contract** [`0xa056…79c5`](https://celoscan.io/address/0xa056f5c60ac2c9bfa7ac51ece0b0dd76b0a779c5) on Celoscan: every supplier's record is readable on-chain.
+- Open a transaction's input data, ending in `celo_353ee8cf4cbc`: every Emporos transaction is attribution-tagged.
+- `/api/status`: everything that's switched on.
 
-## 2:50 · Close (10s)
-"Say what your shop needs. It buys it: best supplier, paid in naira, within your limits."
+## 3:50 · Close (10s)
+"Say what your shop needs. Emporos buys it from the best supplier, pays only when it arrives, and helps small shops buy like big ones."
