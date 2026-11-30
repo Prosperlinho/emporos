@@ -33,6 +33,7 @@ Sample mode uses fictional suppliers and simulated payments. The live site does 
 | ERC-8021 attribution tag on that transaction | calldata ends with `celo_353ee8cf4cbc` (open the tx on Celoscan → Input Data) |
 | Agent registration document (tokenURI) | [`/api/agent-registration?wallet=0x0120…af92`](https://emporos-mu.vercel.app/api/agent-registration?wallet=0x012075c3729c5CBf03227e287EF8aa381c34af92) |
 | Public directory of registered agents | https://emporos-mu.vercel.app/agents |
+| Pay-on-delivery escrow (EmporosEscrow) | [`0xa056f5c60ac2c9bfa7ac51ece0b0dd76b0a779c5`](https://celoscan.io/address/0xa056f5c60ac2c9bfa7ac51ece0b0dd76b0a779c5), token cNGN, deployed in [`0xcf428772…ad82c`](https://celoscan.io/tx/0xcf428772b04e6933c43a286fd3607078b5d2c64ff29e91149c847d61f18ad82c) with the attribution tag |
 
 Every transaction Emporos signs (supplier payment, USD₮→cNGN swap and approval, agent registration, session grant/revoke, wallet sweep) carries the attribution suffix. A transaction cannot be sent without the code configured.
 
