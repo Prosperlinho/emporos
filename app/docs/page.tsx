@@ -17,6 +17,7 @@ const SECTIONS = [
   { id: "shops", title: "For shop owners" },
   { id: "suppliers", title: "For suppliers" },
   { id: "escrow", title: "Pay on delivery" },
+  { id: "together", title: "Buy together" },
   { id: "decides", title: "How the agent decides" },
   { id: "safety", title: "Limits and safety" },
   { id: "onchain", title: "On Celo" },
@@ -119,6 +120,18 @@ export default function DocsPage() {
             <p>Every outcome is recorded on Celo against the supplier: deliveries completed, confirmed by the shop, disputed and refunded. Emporos shows it next to every quote (&ldquo;41 deliveries · 98% confirmed&rdquo;) and uses it to rank suppliers. Any shop or agent can read the same record straight from the contract.</p>
             <h3>For suppliers</h3>
             <p>Your <b>Incoming payments</b> list shows what&apos;s locked for you and when it releases. You can <b>claim</b> once the release date passes, or <b>refund</b> the shop if you can&apos;t deliver.</p>
+          </Section>
+
+          <Section id="together" title="Buy together">
+            <p>Small shops pay more because they buy small. Wholesalers give better prices for bigger orders. <b>Buy together</b> lets nearby shops pool the same item to reach a supplier&apos;s bulk price.</p>
+            <ol>
+              <li><b>Find a group.</b> When you ask for an item, Emporos shows any open group for it in your area, next to buying alone, with how much you&apos;d save. You can also see groups on the Buy page, or open a link someone shared on WhatsApp.</li>
+              <li><b>Join with your quantity.</b> Joining is a pledge: nothing is paid yet.</li>
+              <li><b>Or start one.</b> If a supplier offers a bulk price and nobody has started a group, tap <b>Start a group</b> and share the invite link with nearby shops.</li>
+              <li><b>When the group fills,</b> each shop pays its own share at the bulk price. It&apos;s locked until <i>its own</i> goods arrive, like any pay-on-delivery order. Within your limits it pays automatically; otherwise it&apos;s one tap.</li>
+              <li><b>If it doesn&apos;t fill in time,</b> nobody pays anything. Buy alone if you still need it.</li>
+            </ol>
+            <p>Shops in a group see how many shops and units have joined, never the other shops&apos; names. Suppliers add a bulk price and minimum to any product in the supplier portal, and see groups forming for their products.</p>
           </Section>
 
           <Section id="decides" title="How the agent decides">

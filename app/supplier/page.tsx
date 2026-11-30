@@ -6,11 +6,12 @@ import { useCallback, useEffect, useState } from "react";
 import { getAddress, isAddress } from "viem";
 import { useApp } from "@/components/AppContext.tsx";
 import { IncomingPayments } from "@/components/IncomingPayments.tsx";
+import { SupplierGroups } from "@/components/SupplierGroups.tsx";
 import { errorText } from "@/components/ui.tsx";
 import { formatNaira, isNaira } from "@/lib/money.ts";
 import type { Product, Supplier } from "@/lib/types.ts";
 
-const emptyProduct = { name: "", unit: "", unitPrice: "", deliveryFee: "0", stock: "", deliveryDays: "", deliveryAreas: "" };
+const emptyProduct = { name: "", unit: "", unitPrice: "", deliveryFee: "0", stock: "", deliveryDays: "", deliveryAreas: "", bulkPrice: "", bulkMin: "" };
 
 export default function SupplierPortal() {
   const { ready, mode, user, store } = useApp();
@@ -92,6 +93,14 @@ export default function SupplierPortal() {
       if (!Number.isInteger(deliveryDays) || deliveryDays < 0) throw new Error("Delivery days must be a whole number.");
       const deliveryAreas = form.deliveryAreas.split(",").map((a) => a.trim()).filter(Boolean);
       if (deliveryAreas.length === 0) throw new Error('Add at least one delivery area, or "nationwide".');
+      // Optional bulk offer for group orders: both fields or neither.
+      const bulkPrice = form.bulkPrice.replace(/[₦,\s]/g, "");
+      const bulkMin = Number(form.bulkMin);
+      const hasBulk = Boolean(bulkPrice || form.bulkMin);
+      if (hasBulk) {
+        if (!isNaira(bulkPrice) || !Number.isInteger(bulkMin) || bulkMin < 2) throw new Error("For a bulk offer, give both a bulk price and a minimum quantity (2 or more).");
+        if (Number(bulkPrice) >= Number(unitPrice)) throw new Error("The bulk price should be lower than your normal price.");
+      }
       await store.saveProduct({
         ...(editing ? { id: editing } : {}),
         supplierId: current.id,
@@ -102,6 +111,7 @@ export default function SupplierPortal() {
         stock,
         deliveryDays,
         deliveryAreas,
+        ...(hasBulk ? { bulkPrice, bulkMin } : {}),
       });
       setForm(emptyProduct);
       setEditing(null);
@@ -114,7 +124,7 @@ export default function SupplierPortal() {
 
   function edit(p: Product) {
     setEditing(p.id);
-    setForm({ name: p.name, unit: p.unit, unitPrice: p.unitPrice, deliveryFee: p.deliveryFee, stock: String(p.stock), deliveryDays: String(p.deliveryDays), deliveryAreas: p.deliveryAreas.join(", ") });
+    setForm({ name: p.name, unit: p.unit, unitPrice: p.unitPrice, deliveryFee: p.deliveryFee, stock: String(p.stock), deliveryDays: String(p.deliveryDays), deliveryAreas: p.deliveryAreas.join(", "), bulkPrice: p.bulkPrice ?? "", bulkMin: p.bulkMin ? String(p.bulkMin) : "" });
     window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
   }
 
@@ -184,6 +194,7 @@ export default function SupplierPortal() {
             </section>
 
             {current && <IncomingPayments wallet={current.walletAddress} />}
+            {current && <SupplierGroups />}
 
             {current && (
               <>
@@ -219,6 +230,14 @@ export default function SupplierPortal() {
                       <label className="field"><span>Delivery fee per order (₦)</span><input inputMode="decimal" value={form.deliveryFee} onChange={(e) => setForm({ ...form, deliveryFee: e.target.value })} /></label>
                       <label className="field"><span>Delivers to</span><input value={form.deliveryAreas} onChange={(e) => setForm({ ...form, deliveryAreas: e.target.value })} placeholder="Lagos, Ogun or nationwide" /></label>
                     </div>
+                    <details className="tech" open={Boolean(form.bulkPrice || form.bulkMin)}>
+                      <summary>Bulk price for group orders (optional)</summary>
+                      <p className="small muted" style={{ margin: "8px 0" }}>Shops can team up to reach your minimum. You get one big order; each shop pays its own share.</p>
+                      <div className="grid-2">
+                        <label className="field"><span>Bulk price per unit (₦)</span><input inputMode="decimal" value={form.bulkPrice} onChange={(e) => setForm({ ...form, bulkPrice: e.target.value })} placeholder="34000" /></label>
+                        <label className="field"><span>When shops order at least</span><input inputMode="numeric" value={form.bulkMin} onChange={(e) => setForm({ ...form, bulkMin: e.target.value.replace(/\D/g, "") })} placeholder="200" /></label>
+                      </div>
+                    </details>
                     <button className="btn primary block">{editing ? "Save changes" : "List product"}</button>
                     {editing && <button type="button" className="btn block" onClick={() => { setEditing(null); setForm(emptyProduct); }}>Cancel edit</button>}
                   </form>

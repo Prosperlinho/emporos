@@ -58,6 +58,21 @@ async function route(method: string, request: Request, ctx: Ctx) {
     case "DELETE products/:id":
       return repo.deleteProduct(user, id(a));
 
+    case "GET groups":
+      return repo.listGroups(user);
+    case "POST groups":
+      return repo.startGroup(user, await readJson(request));
+    case "GET groups/:id":
+      return repo.getGroup(user, id(a));
+    case "POST groups/:id/join":
+      return repo.joinGroup(user, id(a), await readJson(request));
+    case "POST groups/:id/leave":
+      return repo.leaveGroup(user, id(a));
+    case "POST groups/:id/charged":
+      return repo.markGroupCharged(user, id(a), await readJson(request));
+    case "GET suppliers/mine/groups":
+      return repo.listSupplierGroups(user);
+
     case "GET orders":
       return repo.listOrders(user);
     case "POST orders":

@@ -12,6 +12,13 @@ import { DEFAULT_RULES } from "@/lib/rules.ts";
 
 const LIMITS = ["100000", "500000", "1000000"];
 
+/** Where to go after sign-up (e.g. back to a group invite). Only same-site paths. */
+function nextPath(): string {
+  if (typeof window === "undefined") return "/app";
+  const next = new URLSearchParams(window.location.search).get("next") ?? "";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/app";
+}
+
 /** New shops: three short screens, then straight into the app. */
 export default function StartPage() {
   const { ready, configured, user, business, setMode, refreshUser, refreshBusiness, setBusiness } = useApp();
@@ -25,7 +32,7 @@ export default function StartPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (ready && user && business) router.replace("/app");
+    if (ready && user && business) router.replace(nextPath());
   }, [ready, user, business, router]);
 
   const weekly = limit === "custom" ? custom.replace(/\D/g, "") : limit;
@@ -46,7 +53,7 @@ export default function StartPage() {
       });
       setBusiness(saved);
       void refreshBusiness();
-      router.replace("/app");
+      router.replace(nextPath());
     } catch (e) {
       setError(errorText(e));
     } finally {

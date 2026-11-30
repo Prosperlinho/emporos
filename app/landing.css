@@ -228,3 +228,14 @@
 .lx-table th, .lx-table td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--hair); text-align: left; vertical-align: top; color: var(--muted); }
 .lx-table th { color: var(--ink); font-weight: 500; }
 .lx-table td:first-child { color: var(--ink); white-space: nowrap; }
+
+/* Group invite page */
+.lx-invite { max-width: 640px; }
+.lx-invite h1 { margin: 10px 0 12px; font-size: clamp(34px, 5vw, 51px); line-height: 1.1; font-weight: 400; letter-spacing: -0.01em; color: var(--ink); }
+.lx-invite .lx-doc-lead { margin-bottom: 22px; }
+.lx-invite .group-card.light { --text: #454545; --muted: #6e6e73; --line-strong: #dedede; --accent: #454545; --accent-ink: #fff; padding: 20px; border-radius: 22px; }
+.lx-invite .group-card .btn { border-radius: 100px; }
+.lx-invite .group-card .btn.primary { background: #454545; color: #fff; }
+.lx-invite .group-card .badge { border-color: #dedede; color: #6e6e73; }
+.lx-invite .group-card input { background: #f3f3f6; border-color: #dedede; color: #454545; }
+.lx-invite .group-card .link-btn { color: #454545; }

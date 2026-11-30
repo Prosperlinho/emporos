@@ -77,6 +77,31 @@ const SCHEMA = [
      recorded_at timestamptz not null default now()
    )`,
   `create index if not exists price_history_idx on price_history (product_id, recorded_at)`,
+  `alter table products add column if not exists bulk_price text`,
+  `alter table products add column if not exists bulk_min integer`,
+  `create table if not exists groups (
+     id uuid primary key default gen_random_uuid(),
+     slug text not null unique,
+     product_id uuid not null references products (id) on delete cascade,
+     bulk_price text not null,
+     normal_price text not null,
+     target integer not null check (target > 1),
+     area text not null,
+     closes_at timestamptz not null,
+     filled_at timestamptz,
+     created_by uuid not null references businesses (id) on delete cascade,
+     created_at timestamptz not null default now()
+   )`,
+  `create table if not exists group_members (
+     group_id uuid not null references groups (id) on delete cascade,
+     business_id uuid not null references businesses (id) on delete cascade,
+     quantity integer not null check (quantity > 0),
+     delivery_area text not null,
+     status text not null default 'pledged' check (status in ('pledged', 'charged', 'dropped')),
+     order_id uuid,
+     created_at timestamptz not null default now(),
+     primary key (group_id, business_id)
+   )`,
 ];
 
 let client: NeonQueryFunction<false, false> | null = null;

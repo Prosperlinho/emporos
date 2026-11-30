@@ -88,6 +88,9 @@ export interface Product {
   /** Cities/areas served; "nationwide" matches everywhere. */
   deliveryAreas: string[];
   updatedAt: string;
+  /** Buy together: unit price when shops order at least bulkMin units between them. */
+  bulkPrice?: string;
+  bulkMin?: number;
 }
 
 export interface PurchaseRequest {
@@ -185,6 +188,8 @@ export interface Order {
   deliveredAt?: string;
   /** Pay-on-delivery: the money is locked in the escrow contract until delivery is confirmed. */
   escrow?: EscrowRecord;
+  /** Set when this order is a shop's share of a group order. */
+  groupId?: string;
 }
 
 export interface EscrowRecord {

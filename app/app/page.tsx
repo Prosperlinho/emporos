@@ -9,11 +9,14 @@ import type { PriceTrend } from "@/lib/prices.ts";
 import { HomeCards } from "@/components/HomeCards.tsx";
 import { PriceTile } from "@/components/PriceTile.tsx";
 import { VoiceButton } from "@/components/VoiceButton.tsx";
+import { GroupCard } from "@/components/GroupCard.tsx";
+import { GroupsNear } from "@/components/GroupsNear.tsx";
+import { suggestGroupStart, type GroupSuggestion, type GroupSummary } from "@/lib/groups.ts";
 import { usePayOrder } from "@/components/usePayOrder.ts";
 import { liveReadiness } from "@/lib/chain/config.ts";
 import { formatNaira, isNaira } from "@/lib/money.ts";
 import { isCompleteRequest, missingFields } from "@/lib/parse.ts";
-import { recommend, type TrackRecords } from "@/lib/ranking.ts";
+import { itemMatchScore, MIN_MATCH, recommend, servesArea, type TrackRecords } from "@/lib/ranking.ts";
 import { hasHistory, trackLabel } from "@/lib/reputation.ts";
 import { DEMO_TRACKS } from "@/lib/seed.ts";
 import { useCeloPublicClient } from "@/components/hooks.ts";
@@ -62,6 +65,10 @@ export default function AgentPage() {
   const [error, setError] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [trend, setTrend] = useState<PriceTrend | null>(null);
+  const [groupsHere, setGroupsHere] = useState<GroupSummary[]>([]);
+  const [startOffer, setStartOffer] = useState<GroupSuggestion | null>(null);
+  const [startedGroup, setStartedGroup] = useState<GroupSummary | null>(null);
+  const [startingGroup, setStartingGroup] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const readiness = mode === "live" ? liveReadiness() : [];
@@ -111,6 +118,21 @@ export default function AgentPage() {
       setRec(recommendation);
       setTrend(null);
       void store.priceTrend(request.item).then(setTrend, () => setTrend(null));
+      // Buy together: open groups for this item and area, or a bulk offer to start one.
+      setGroupsHere([]);
+      setStartOffer(null);
+      setStartedGroup(null);
+      void store.listGroups().then((groups) => {
+        const here = groups.filter(
+          (g) =>
+            g.status === "open" &&
+            itemMatchScore(request.item, g.item) >= MIN_MATCH &&
+            (g.area.toLowerCase().includes(request.deliveryArea.toLowerCase()) || request.deliveryArea.toLowerCase().includes(g.area.toLowerCase())),
+        );
+        setGroupsHere(here);
+        const offer = suggestGroupStart(request, products, suppliers, (p) => itemMatchScore(request.item, p.name) >= MIN_MATCH && servesArea(p, request.deliveryArea));
+        setStartOffer(offer && !here.some((g) => g.productId === offer.product.id) ? offer : null);
+      }, () => undefined);
       if (!recommendation.best) return;
 
       const check = checkRules({ quote: recommendation.best, rules: business.rules, orders, agent: business.agent });
@@ -204,6 +226,7 @@ export default function AgentPage() {
       </section>
 
       {mode === "live" && <SetupChecklist steps={setup} />}
+      {!rec && !fields && <GroupsNear />}
       {!rec && !fields && (
         <HomeCards
           onReorder={(sentence) => {
@@ -324,6 +347,36 @@ export default function AgentPage() {
           <ul className="reasons">
             {rec.reasons.map((reason) => <li key={reason}>{reason}</li>)}
           </ul>
+          {(groupsHere.length > 0 || startOffer || startedGroup) && fields && isCompleteRequest(fields) && (
+            <div className="stack" style={{ marginTop: 14 }}>
+              <h3 className="small muted" style={{ margin: 0 }}>Or buy together</h3>
+              {[...(startedGroup ? [startedGroup] : []), ...groupsHere].map((g) => (
+                <GroupCard key={g.id} group={g} suggestedQuantity={fields.quantity} deliveryArea={fields.deliveryArea} />
+              ))}
+              {startOffer && !startedGroup && (
+                <div className="group-start">
+                  <div className="item-title">{startOffer.supplier.name} sells at {formatNaira(startOffer.product.bulkPrice)} per {startOffer.product.unit} when shops order {startOffer.product.bulkMin} together.</div>
+                  <p className="small muted" style={{ margin: "4px 0 10px" }}>
+                    Start a group with your {fields.quantity}, share the link with nearby shops, and save {formatNaira(startOffer.savings)} if it fills. Nothing is paid until it does.
+                  </p>
+                  <button
+                    className="btn"
+                    type="button"
+                    disabled={startingGroup}
+                    onClick={() => {
+                      setStartingGroup(true);
+                      void store
+                        .startGroup({ productId: startOffer.product.id, quantity: fields.quantity!, deliveryArea: fields.deliveryArea!, closesInDays: 3 })
+                        .then(setStartedGroup, (e) => setError(errorText(e)))
+                        .finally(() => setStartingGroup(false));
+                    }}
+                  >
+                    {startingGroup ? "Starting…" : "Start a group (closes in 3 days)"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           {trend && trend.series.length > 1 && (
             <PriceTile
               trend={trend}

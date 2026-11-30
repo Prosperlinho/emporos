@@ -6,6 +6,7 @@ import { z } from "zod";
 import { isNaira } from "../money.ts";
 import type { PricePoint } from "../prices.ts";
 import { itemMatchScore, MIN_MATCH } from "../ranking.ts";
+import { groupSlug, groupStatus, hasBulkOffer, type GroupSummary, type PledgeStatus } from "../groups.ts";
 import type { Business, Order, Product, Supplier } from "../types.ts";
 import { db, type DbRow } from "./db.ts";
 import { HttpError, type SessionUser } from "./session.ts";
@@ -68,6 +69,8 @@ const ProductSchema = z.object({
   stock: z.number().int().min(0).max(100_000_000),
   deliveryDays: z.number().int().min(0).max(365),
   deliveryAreas: z.array(z.string().trim().min(1).max(60)).min(1).max(50),
+  bulkPrice: naira.optional(),
+  bulkMin: z.number().int().min(2).max(10_000_000).optional(),
 });
 
 const ORDER_STATUSES = ["quoted", "awaiting_approval", "paying", "paid", "delivered", "failed", "cancelled"] as const;
@@ -91,6 +94,7 @@ const OrderPatchSchema = z.strictObject({
   simulated: z.boolean().optional(),
   paidAt: z.string().max(40).optional(),
   deliveredAt: z.string().max(40).optional(),
+  groupId: z.string().uuid().optional(),
   escrow: z.strictObject({
     contract: address,
     orderKey: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
@@ -138,6 +142,8 @@ const toProduct = (r: DbRow): Product => ({
   deliveryDays: r.delivery_days as number,
   deliveryAreas: (r.delivery_areas as string[] | null) ?? [],
   updatedAt: new Date(r.updated_at as string).toISOString(),
+  ...(r.bulk_price ? { bulkPrice: r.bulk_price as string } : {}),
+  ...(r.bulk_min ? { bulkMin: Number(r.bulk_min) } : {}),
 });
 
 const toOrder = (r: DbRow): Order => ({
@@ -259,11 +265,11 @@ export async function saveProduct(user: SessionUser, id: string | null, input: u
     ? await sql`
         update products set supplier_id = ${p.supplierId}, name = ${p.name}, unit = ${p.unit}, unit_price = ${p.unitPrice},
           delivery_fee = ${p.deliveryFee}, stock = ${p.stock}, delivery_days = ${p.deliveryDays},
-          delivery_areas = ${p.deliveryAreas}, updated_at = now()
+          delivery_areas = ${p.deliveryAreas}, bulk_price = ${p.bulkPrice ?? null}, bulk_min = ${p.bulkMin ?? null}, updated_at = now()
         where id = ${id} returning *`
     : await sql`
-        insert into products (supplier_id, name, unit, unit_price, delivery_fee, stock, delivery_days, delivery_areas)
-        values (${p.supplierId}, ${p.name}, ${p.unit}, ${p.unitPrice}, ${p.deliveryFee}, ${p.stock}, ${p.deliveryDays}, ${p.deliveryAreas})
+        insert into products (supplier_id, name, unit, unit_price, delivery_fee, stock, delivery_days, delivery_areas, bulk_price, bulk_min)
+        values (${p.supplierId}, ${p.name}, ${p.unit}, ${p.unitPrice}, ${p.deliveryFee}, ${p.stock}, ${p.deliveryDays}, ${p.deliveryAreas}, ${p.bulkPrice ?? null}, ${p.bulkMin ?? null})
         returning *`;
   if (!row) throw new HttpError(500, "Could not save the product.");
   // Price watch: record every new listing and every price change.
@@ -448,4 +454,187 @@ export async function listIncomingPayments(user: SessionUser): Promise<IncomingP
       delivered: r.status === "delivered",
     };
   });
+}
+
+/* Buy together: group orders --------------------------------------------------- */
+
+const GroupStart = z.object({
+  productId: z.string().uuid(),
+  quantity: z.number().int().positive().max(10_000_000),
+  deliveryArea: z.string().trim().min(1).max(80),
+  closesInDays: z.number().int().min(1).max(14),
+});
+const GroupJoin = z.object({
+  quantity: z.number().int().positive().max(10_000_000),
+  deliveryArea: z.string().trim().min(1).max(80),
+});
+const NO_BUSINESS = "00000000-0000-0000-0000-000000000000";
+
+async function maybeBusinessId(user: SessionUser | null): Promise<string | null> {
+  if (!user) return null;
+  const row = await businessRow(user);
+  return row ? (row.id as string) : null;
+}
+
+// $1 = the viewing shop's business id (for "mine"); further params are per query.
+const GROUP_SELECT = `
+  select g.id, g.slug, g.product_id, g.bulk_price, g.normal_price, g.target, g.area, g.closes_at, g.filled_at,
+         p.name as item, p.unit, p.delivery_fee, p.delivery_days, p.supplier_id,
+         s.name as supplier_name, s.wallet_address, s.verified,
+         coalesce(sum(m.quantity) filter (where m.status <> 'dropped'), 0) as pledged,
+         count(m.business_id) filter (where m.status <> 'dropped') as members,
+         max(m.quantity) filter (where m.business_id = $1 and m.status <> 'dropped') as my_qty,
+         max(m.status) filter (where m.business_id = $1 and m.status <> 'dropped') as my_status,
+         max(m.order_id::text) filter (where m.business_id = $1) as my_order,
+         max(m.delivery_area) filter (where m.business_id = $1) as my_area
+  from groups g
+  join products p on p.id = g.product_id
+  join suppliers s on s.id = p.supplier_id
+  left join group_members m on m.group_id = g.id`;
+
+function toGroup(r: DbRow): GroupSummary {
+  const pledged = Number(r.pledged);
+  const target = Number(r.target);
+  const closesAt = new Date(r.closes_at as string).toISOString();
+  return {
+    id: r.id as string,
+    slug: r.slug as string,
+    productId: r.product_id as string,
+    supplierId: r.supplier_id as string,
+    supplierName: r.supplier_name as string,
+    supplierWallet: r.wallet_address as string,
+    supplierVerified: Boolean(r.verified),
+    item: r.item as string,
+    unit: r.unit as string,
+    bulkPrice: r.bulk_price as string,
+    normalPrice: r.normal_price as string,
+    deliveryFee: r.delivery_fee as string,
+    deliveryDays: Number(r.delivery_days),
+    target,
+    pledged,
+    members: Number(r.members),
+    area: r.area as string,
+    closesAt,
+    status: groupStatus(Boolean(r.filled_at), pledged, target, closesAt),
+    ...(r.my_qty
+      ? {
+          mine: {
+            quantity: Number(r.my_qty),
+            status: r.my_status as PledgeStatus,
+            deliveryArea: (r.my_area as string) ?? "",
+            ...(r.my_order ? { orderId: r.my_order as string } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+/** Open groups, plus recent groups the shop belongs to. Newest first. */
+export async function listGroups(user: SessionUser | null): Promise<GroupSummary[]> {
+  const businessId = await maybeBusinessId(user);
+  const sql = await db();
+  const rows = await sql.query(
+    `${GROUP_SELECT}
+     where g.closes_at > now() - interval '7 days'
+     group by g.id, p.id, s.id
+     order by g.created_at desc limit 100`,
+    [businessId ?? NO_BUSINESS],
+  );
+  return rows.map(toGroup).filter((g) => g.status === "open" || g.mine);
+}
+
+export async function getGroup(user: SessionUser | null, slugOrId: string): Promise<GroupSummary | null> {
+  const businessId = await maybeBusinessId(user);
+  const sql = await db();
+  const isId = /^[0-9a-f-]{36}$/i.test(slugOrId);
+  const rows = await sql.query(
+    `${GROUP_SELECT}
+     where ${isId ? "g.id = $2::uuid" : "g.slug = $2"}
+     group by g.id, p.id, s.id`,
+    [businessId ?? NO_BUSINESS, slugOrId],
+  );
+  return rows[0] ? toGroup(rows[0]) : null;
+}
+
+async function refreshFilled(groupId: string): Promise<void> {
+  const sql = await db();
+  await sql`
+    update groups g set filled_at = now()
+    where g.id = ${groupId} and g.filled_at is null
+      and (select coalesce(sum(quantity), 0) from group_members where group_id = g.id and status <> 'dropped') >= g.target`;
+}
+
+export async function startGroup(user: SessionUser, input: unknown): Promise<GroupSummary> {
+  const g = parse(GroupStart, input);
+  const businessId = await requireBusinessId(user);
+  const sql = await db();
+  const [product] = await sql`select * from products where id = ${g.productId}`;
+  if (!product) throw new HttpError(404, "Product not found.");
+  const p = toProduct(product);
+  if (!hasBulkOffer(p)) throw new HttpError(400, "This supplier doesn't offer a bulk price for this item.");
+  if (g.quantity > p.stock) throw new HttpError(400, `Only ${p.stock} in stock.`);
+  let id: string | null = null;
+  for (let attempt = 0; attempt < 4 && !id; attempt++) {
+    const [row] = await sql`
+      insert into groups (slug, product_id, bulk_price, normal_price, target, area, closes_at, created_by)
+      values (${groupSlug(p.name, g.deliveryArea)}, ${p.id}, ${p.bulkPrice}, ${p.unitPrice}, ${p.bulkMin}, ${g.deliveryArea},
+              now() + make_interval(days => ${g.closesInDays}), ${businessId})
+      on conflict (slug) do nothing returning id`;
+    id = (row?.id as string | undefined) ?? null;
+  }
+  if (!id) throw new HttpError(500, "Couldn't start the group. Try again.");
+  await sql`insert into group_members (group_id, business_id, quantity, delivery_area) values (${id}, ${businessId}, ${g.quantity}, ${g.deliveryArea})`;
+  await refreshFilled(id);
+  return (await getGroup(user, id))!;
+}
+
+export async function joinGroup(user: SessionUser, groupId: string, input: unknown): Promise<GroupSummary> {
+  const j = parse(GroupJoin, input);
+  const businessId = await requireBusinessId(user);
+  const group = await getGroup(user, groupId);
+  if (!group) throw new HttpError(404, "Group not found.");
+  if (group.status !== "open") throw new HttpError(400, group.status === "filled" ? "This group is already full." : "This group has closed.");
+  const sql = await db();
+  const [stock] = await sql`select stock from products where id = ${group.productId}`;
+  const others = group.pledged - (group.mine?.quantity ?? 0);
+  if (stock && others + j.quantity > Number(stock.stock)) {
+    throw new HttpError(400, `The supplier only has ${Math.max(0, Number(stock.stock) - others)} left for this group.`);
+  }
+  await sql`
+    insert into group_members (group_id, business_id, quantity, delivery_area) values (${groupId}, ${businessId}, ${j.quantity}, ${j.deliveryArea})
+    on conflict (group_id, business_id) do update set quantity = excluded.quantity, delivery_area = excluded.delivery_area, status = 'pledged'`;
+  await refreshFilled(groupId);
+  return (await getGroup(user, groupId))!;
+}
+
+export async function leaveGroup(user: SessionUser, groupId: string): Promise<void> {
+  const businessId = await requireBusinessId(user);
+  const group = await getGroup(user, groupId);
+  if (!group) return;
+  if (group.mine?.status === "charged") throw new HttpError(400, "You've already paid your share. Cancel it from the order instead.");
+  const sql = await db();
+  await sql`update group_members set status = 'dropped' where group_id = ${groupId} and business_id = ${businessId}`;
+}
+
+/** Record that the shop has paid (locked) its share as order `orderId`. */
+export async function markGroupCharged(user: SessionUser, groupId: string, input: unknown): Promise<void> {
+  const { orderId } = parse(z.object({ orderId: z.string().uuid() }), input);
+  const businessId = await requireBusinessId(user);
+  const sql = await db();
+  const [order] = await sql`select id from orders where id = ${orderId} and business_id = ${businessId}`;
+  if (!order) throw new HttpError(404, "Order not found.");
+  await sql`update group_members set status = 'charged', order_id = ${orderId} where group_id = ${groupId} and business_id = ${businessId}`;
+}
+
+/** Groups for products sold by suppliers this user manages. */
+export async function listSupplierGroups(user: SessionUser): Promise<GroupSummary[]> {
+  const sql = await db();
+  const rows = await sql.query(
+    `${GROUP_SELECT}
+     where s.owner_id = $2 and g.closes_at > now() - interval '14 days'
+     group by g.id, p.id, s.id
+     order by g.created_at desc limit 100`,
+    [NO_BUSINESS, user.id],
+  );
+  return rows.map(toGroup);
 }

@@ -1,5 +1,6 @@
 // Live store: talks to the app's own /api/data routes (Postgres on Vercel).
 import type { Business, Order, Product, Supplier } from "../types.ts";
+import type { GroupSummary } from "../groups.ts";
 import type { PriceTrend } from "../prices.ts";
 import type { IncomingPayment, Store } from "./store.ts";
 
@@ -45,6 +46,23 @@ export const httpStore: Store = {
     await api("DELETE", `products/${id}`);
   },
   listOrders: () => api<Order[]>("GET", "orders"),
+  listGroups: () => api<GroupSummary[]>("GET", "groups"),
+  async getGroup(slugOrId) {
+    // Share links use the public route (works signed out; includes "mine" when signed in).
+    const response = await fetch(`/api/groups/${encodeURIComponent(slugOrId)}`, { cache: "no-store", credentials: "same-origin" });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error("Couldn't load the group.");
+    return (await response.json()) as GroupSummary;
+  },
+  startGroup: (input) => api<GroupSummary>("POST", "groups", input),
+  joinGroup: (id, input) => api<GroupSummary>("POST", `groups/${id}/join`, input),
+  async leaveGroup(id) {
+    await api("POST", `groups/${id}/leave`);
+  },
+  async markGroupCharged(id, orderId) {
+    await api("POST", `groups/${id}/charged`, { orderId });
+  },
+  listSupplierGroups: () => api<GroupSummary[]>("GET", "suppliers/mine/groups"),
   async priceTrend(item) {
     const response = await fetch(`/api/prices?item=${encodeURIComponent(item)}`, { cache: "no-store" });
     return response.ok ? ((await response.json()) as PriceTrend | null) : null;

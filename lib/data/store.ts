@@ -1,4 +1,5 @@
 import type { IncomingPayment } from "../server/repo.ts";
+import type { GroupSummary } from "../groups.ts";
 import type { PriceTrend } from "../prices.ts";
 import type { Business, Order, Product, Supplier } from "../types.ts";
 
@@ -28,6 +29,15 @@ export interface Store {
   listOrders(): Promise<Order[]>;
   /** Daily best price for an item over the last 30 days. */
   priceTrend(item: string): Promise<PriceTrend | null>;
+
+  /** Buy together. */
+  listGroups(): Promise<GroupSummary[]>;
+  getGroup(slugOrId: string): Promise<GroupSummary | null>;
+  startGroup(input: { productId: string; quantity: number; deliveryArea: string; closesInDays: number }): Promise<GroupSummary>;
+  joinGroup(id: string, input: { quantity: number; deliveryArea: string }): Promise<GroupSummary>;
+  leaveGroup(id: string): Promise<void>;
+  markGroupCharged(id: string, orderId: string): Promise<void>;
+  listSupplierGroups(): Promise<GroupSummary[]>;
   getOrder(id: string): Promise<Order | null>;
   createOrder(order: Omit<Order, "id" | "createdAt" | "businessId">): Promise<Order>;
   updateOrder(id: string, patch: Partial<Order>): Promise<Order>;

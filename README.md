@@ -52,6 +52,12 @@ The contract is dependency-free, compiled with solc 0.8.39 (optimizer 200, EVM p
 
 ---
 
+## Buy together: wholesale prices for small shops
+
+Suppliers can add a **bulk price and minimum** to any product (e.g. ₦34,000/bag if 200+ bags are ordered together). Shops **pledge** to a group order with their own quantity. Groups are found next to the "buy alone" recommendation, on the Buy page, or through a **share link** (`/g/<code>`) made for WhatsApp trader groups. Nothing is paid until the pledges reach the minimum; then each shop pays **its own share** at the bulk price into the pay-on-delivery escrow, automatically within its limits or with one tap, and each delivery releases separately. If the group doesn't fill by its closing date, nobody is charged. Members see only counts, never other shops' names. (`lib/groups.ts`, `components/GroupCard.tsx`, `groups` and `group_members` tables.)
+
+---
+
 ## Order by voice, in your language
 
 Tap **Speak your order** and say it in **Nigerian Pidgin, Yoruba, Hausa, Igbo or English** ("Abeg I need 30 bags of rice, no pass 1.5 million, make e reach Ikeja before Friday"). The browser converts the recording to 16 kHz WAV (`lib/wav.ts`), Gemini transcribes and translates it (`lib/voice.ts`), and the English sentence goes through the same validated parser. The shop sees "You said (Pidgin): …" next to what Emporos understood.

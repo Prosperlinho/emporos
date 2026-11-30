@@ -172,3 +172,31 @@ test("never run out: learns the reorder rhythm", () => {
   assert.equal(reparsed.request.quantity, 50);
   assert.equal(reparsed.request.maxBudget, "2000000");
 });
+
+import { groupSavings, groupShareQuote, groupSlug, groupStatus, suggestGroupStart } from "./groups.ts";
+import { demoGroups } from "./seed.ts";
+
+test("buy together: status, savings and each shop's share", () => {
+  const now = Date.parse("2026-11-30T12:00:00Z");
+  const later = new Date(now + 86_400_000).toISOString();
+  const earlier = new Date(now - 1).toISOString();
+  assert.equal(groupStatus(false, 160, 200, later, now), "open");
+  assert.equal(groupStatus(false, 200, 200, later, now), "filled");
+  assert.equal(groupStatus(false, 160, 200, earlier, now), "expired");
+  assert.equal(groupStatus(true, 10, 200, earlier, now), "filled"); // filled before it closed
+
+  const [group] = demoGroups(now);
+  assert.equal(groupSavings(group!, 40), "100000"); // (36,500 - 34,000) x 40
+  const share = groupShareQuote(group!, { ...rice, quantity: 40 });
+  assert.equal(share.total, "1375000"); // 34,000 x 40 + 15,000 delivery
+  assert.equal(share.unitPrice, "34000");
+  assert.match(groupSlug("Parboiled rice 50kg bag", "Surulere, Lagos", () => 0), /^parboiled-rice-surulere-lagos-aaaa$/);
+});
+
+test("buy together: suggests starting a group only below the bulk minimum", () => {
+  const match = (p: { name: string }) => itemMatchScore("rice", p.name) >= 0.5;
+  const small = suggestGroupStart({ ...rice, quantity: 40 }, DEMO_PRODUCTS, DEMO_SUPPLIERS, match);
+  assert.equal(small?.supplier.id, "demo-sup-ada");
+  assert.equal(small?.savings, "100000");
+  assert.equal(suggestGroupStart({ ...rice, quantity: 250 }, DEMO_PRODUCTS, DEMO_SUPPLIERS, match), null);
+});

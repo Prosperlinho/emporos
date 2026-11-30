@@ -1,17 +1,19 @@
 // Browser-only demo store seeded with fictional suppliers. Everything stays in localStorage.
 import { bestPriceSeries } from "../prices.ts";
 import { itemMatchScore, MIN_MATCH } from "../ranking.ts";
-import { DEMO_PRODUCTS, DEMO_SUPPLIERS, demoBusiness, demoPastOrders, demoPriceHistory } from "../seed.ts";
+import { DEMO_PRODUCTS, DEMO_SUPPLIERS, demoBusiness, demoGroups, demoPastOrders, demoPriceHistory } from "../seed.ts";
+import { groupSlug, groupStatus, hasBulkOffer, type GroupSummary } from "../groups.ts";
 import type { Business, Order, Product, Supplier } from "../types.ts";
 import { newId, type Store } from "./store.ts";
 
-const KEY = "emporos.demo.v3";
+const KEY = "emporos.demo.v4";
 
 interface DemoState {
   business: Business;
   suppliers: Supplier[];
   products: Product[];
   orders: Order[];
+  groups: GroupSummary[];
 }
 
 function load(): DemoState {
@@ -23,7 +25,7 @@ function load(): DemoState {
       // fall through to a fresh seed
     }
   }
-  const fresh: DemoState = { business: demoBusiness(), suppliers: DEMO_SUPPLIERS, products: DEMO_PRODUCTS, orders: demoPastOrders() };
+  const fresh: DemoState = { business: demoBusiness(), suppliers: DEMO_SUPPLIERS, products: DEMO_PRODUCTS, orders: demoPastOrders(), groups: demoGroups() };
   save(fresh);
   return fresh;
 }
@@ -37,6 +39,12 @@ function mutate<T>(fn: (state: DemoState) => T): T {
   const result = fn(state);
   save(state);
   return result;
+}
+
+function refresh(g: GroupSummary): GroupSummary {
+  const mine = g.mine && g.mine.status === "dropped" ? undefined : g.mine;
+  const { mine: _old, ...rest } = g;
+  return { ...rest, ...(mine ? { mine } : {}), status: groupStatus(g.status === "filled", g.pledged, g.target, g.closesAt) };
 }
 
 export function resetDemo(): void {
@@ -118,6 +126,74 @@ export const demoStore: Store = {
   async priceTrend(item) {
     const ids = new Set(load().products.filter((p) => itemMatchScore(item, p.name) >= MIN_MATCH).map((p) => p.id));
     return bestPriceSeries(item.replace(/\s*\(.*\)$/, ""), demoPriceHistory().filter((h) => ids.has(h.productId)));
+  },
+  async listGroups() {
+    return load().groups.map(refresh).filter((g) => g.status === "open" || g.mine);
+  },
+  async getGroup(slugOrId) {
+    const g = load().groups.find((x) => x.id === slugOrId || x.slug === slugOrId);
+    return g ? refresh(g) : null;
+  },
+  async startGroup(input) {
+    return mutate((state) => {
+      const product = state.products.find((p) => p.id === input.productId);
+      const supplier = product && state.suppliers.find((s) => s.id === product.supplierId);
+      if (!product || !supplier || !hasBulkOffer(product)) throw new Error("This supplier doesn't offer a bulk price for this item.");
+      const group: GroupSummary = {
+        id: newId("grp"),
+        slug: groupSlug(product.name, input.deliveryArea),
+        productId: product.id,
+        supplierId: supplier.id,
+        supplierName: supplier.name,
+        supplierWallet: supplier.walletAddress,
+        supplierVerified: supplier.verified,
+        item: product.name,
+        unit: product.unit,
+        bulkPrice: product.bulkPrice,
+        normalPrice: product.unitPrice,
+        deliveryFee: product.deliveryFee,
+        deliveryDays: product.deliveryDays,
+        target: product.bulkMin,
+        pledged: input.quantity,
+        members: 1,
+        area: input.deliveryArea,
+        closesAt: new Date(Date.now() + input.closesInDays * 86_400_000).toISOString(),
+        status: "open",
+        mine: { quantity: input.quantity, status: "pledged", deliveryArea: input.deliveryArea },
+      };
+      state.groups.unshift(group);
+      return refresh(group);
+    });
+  },
+  async joinGroup(id, input) {
+    return mutate((state) => {
+      const g = state.groups.find((x) => x.id === id);
+      if (!g) throw new Error("Group not found.");
+      if (refresh(g).status !== "open") throw new Error("This group has closed.");
+      const before = g.mine && g.mine.status !== "dropped" ? g.mine.quantity : 0;
+      g.pledged += input.quantity - before;
+      if (!before) g.members += 1;
+      g.mine = { quantity: input.quantity, status: "pledged", deliveryArea: input.deliveryArea };
+      return refresh(g);
+    });
+  },
+  async leaveGroup(id) {
+    mutate((state) => {
+      const g = state.groups.find((x) => x.id === id);
+      if (!g?.mine || g.mine.status === "dropped") return;
+      g.pledged -= g.mine.quantity;
+      g.members -= 1;
+      g.mine = { ...g.mine, status: "dropped" };
+    });
+  },
+  async markGroupCharged(id, orderId) {
+    mutate((state) => {
+      const g = state.groups.find((x) => x.id === id);
+      if (g?.mine) g.mine = { ...g.mine, status: "charged", orderId };
+    });
+  },
+  async listSupplierGroups() {
+    return load().groups.map(refresh);
   },
   async listOrders() {
     return [...load().orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
