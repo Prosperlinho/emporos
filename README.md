@@ -4,6 +4,8 @@
 
 🔗 **Live:** https://emporos-mu.vercel.app · **Try it without a wallet:** https://emporos-mu.vercel.app/app?demo=1 · **Agent directory:** https://emporos-mu.vercel.app/agents
 
+The sample demo uses fictional suppliers and simulated payments in your browser; it needs no wallet or funds. Testnet and sandbox modes have been removed. Live transactions use Celo mainnet. The legacy CLI's optional paid research is mainnet-only, capped at 0.01 USDC, and blocked unless `ALLOW_UNTAGGED_X402=1` is deliberately set; it also requires a separate typed confirmation.
+
 Small shops in Nigeria restock by phoning suppliers, comparing prices in their heads and paying in cash or by transfer. Emporos is a restocking agent that does that work: the owner types or **speaks** a request the way they'd tell a supplier, and the agent finds the best quote, explains why, and pays the supplier in cNGN. It pays on its own within a weekly limit the owner sets; anything over that waits for the owner's fingerprint.
 
 **What's different from other procurement agents:**
@@ -12,6 +14,7 @@ Small shops in Nigeria restock by phoning suppliers, comparing prices in their h
 | --- | --- |
 | 🔒 **Pay on delivery, enforced by a contract** | Payment is locked in an escrow on Celo until the shop confirms the goods arrived, and every outcome builds the supplier's **on-chain delivery record**, which drives the ranking. |
 | 🤝 **Buy together** | Nearby shops pool the same item to reach a supplier's wholesale price, via share links built for WhatsApp trader groups. Nothing is paid unless the group fills. |
+| 💬 **Delivery chat** | Buyer and supplier can coordinate in a shared order chat while delivery is in progress. |
 | 🎙 **Voice orders in Pidgin, Yoruba, Hausa, Igbo or English** | "Abeg I need 30 bags of rice, no pass 1.5 million…" becomes a structured order. |
 | 📈 **Thinks ahead** | Price trends and alerts per item, and "restock soon" from each shop's own reorder rhythm. |
 | 👆 **No crypto knowledge needed** | Fingerprint / Face ID sign-up, a naira "Emporos balance", limits locked on-chain with Altana. |
@@ -28,10 +31,11 @@ Small shops in Nigeria restock by phoning suppliers, comparing prices in their h
    - **explain** its pick in plain language,
    - **pay automatically** because the order is inside the weekly limit and the supplier is trusted (a 5-second countdown you can stop).
 4. Open the receipt: the money is **locked until delivery**. Tap **Goods arrived: release** to pay the supplier, or **Report a problem**. Quotes show each supplier's delivery record ("41 deliveries · 98% confirmed").
-5. Ask for **"40 bags of rice, under ₦2m, Lagos, 5 days"** and join the sample **group order** under "Or buy together": your 40 fills it (200/200), then **Pay my share** at the bulk price. Or open the invite page: https://emporos-mu.vercel.app/g/rice-lagos-sample
-6. Tap **🎙 Speak your order** and say an order in Pidgin or English.
-7. On the Buy page, see **Restock soon** (rice every ~9 days) and the **price trend** tile under a recommendation; set a price alert.
-8. Try one over the limit (e.g. *"100 bags of rice, under ₦5m, Lagos, 5 days"*) to see the **approval** path.
+5. While the order is being delivered, open **Message supplier** on the receipt; suppliers can reply from **Incoming payments** in their supplier portal.
+6. Ask for **"40 bags of rice, under ₦2m, Lagos, 5 days"** and join the sample **group order** under "Or buy together": your 40 fills it (200/200), then **Pay my share** at the bulk price. Or open the invite page: https://emporos-mu.vercel.app/g/rice-lagos-sample
+7. Tap **🎙 Speak your order** and say an order in Pidgin or English.
+8. On the Buy page, see **Restock soon** (rice every ~9 days) and the **price trend** tile under a recommendation; set a price alert.
+9. Try one over the limit (e.g. *"100 bags of rice, under ₦5m, Lagos, 5 days"*) to see the **approval** path.
 
 Sample mode uses fictional suppliers and simulated payments. The live site does the same with real suppliers and real cNGN on Celo mainnet.
 

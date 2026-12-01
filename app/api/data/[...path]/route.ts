@@ -4,6 +4,7 @@
 //   PUT  suppliers/:id           DELETE suppliers/:id        POST suppliers/:id/verify  (admin)
 //   GET  products[?supplierId]   POST products               PUT products/:id   DELETE products/:id
 //   GET  orders                  POST orders                 GET orders/:id     PATCH orders/:id
+//   GET/POST orders/:id/messages
 import * as repo from "@/lib/server/repo.ts";
 import { handle, readJson } from "@/lib/server/http.ts";
 import { HttpError, requireUser } from "@/lib/server/session.ts";
@@ -81,6 +82,10 @@ async function route(method: string, request: Request, ctx: Ctx) {
       return repo.getOrder(user, id(a));
     case "PATCH orders/:id":
       return repo.updateOrder(user, id(a), await readJson(request));
+    case "GET orders/:id/messages":
+      return repo.getDeliveryChat(user, id(a));
+    case "POST orders/:id/messages":
+      return repo.sendDeliveryMessage(user, id(a), await readJson(request));
 
     default:
       throw new HttpError(404, "Not found.");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import type { Hex } from "viem";
 import { sendTagged } from "@/lib/chain/tx.ts";
 import type { IncomingPayment } from "@/lib/data/store.ts";
@@ -103,6 +104,11 @@ export function IncomingPayments({ wallet }: { wallet: string }) {
                 <div className="small muted">
                   {row.shopName}{row.shopArea ? `, ${row.shopArea}` : ""} · deliver to {row.deliveryArea} in {row.deliveryDays} day(s)
                 </div>
+                {row.status === "paid" && row.chain !== "refunded" && (
+                  <Link className="btn small" href={`/supplier/orders/${row.orderId}/chat`} style={{ marginTop: 8 }}>
+                    Message buyer
+                  </Link>
+                )}
                 <div className="small" style={{ marginTop: 4 }}>
                   {row.chain === "locked" && (claimable ? "Ready to claim." : `🔒 Locked. Paid to you when the shop confirms delivery, or on ${dateLabel(row.escrow.releaseAt)}.`)}
                   {row.chain === "disputed" && <span style={{ color: "var(--danger)" }}>The shop reported a problem. Contact them, or refund below.</span>}

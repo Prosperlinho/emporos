@@ -7,23 +7,13 @@ const execFileAsync = promisify(execFile);
 const CENCORI_URL = "https://gateway.usebuy.ai/cencori/v1/chat/completions";
 const MAX_RESEARCH_AMOUNT = "0.01";
 
-export function configuredResearchNetwork(): "sandbox" | "mainnet" {
-  const configured = process.env.BUY_RESEARCH_NETWORK ?? "sandbox";
-  if (configured !== "sandbox" && configured !== "mainnet") {
-    throw new Error("BUY_RESEARCH_NETWORK must be either 'sandbox' or 'mainnet'.");
-  }
-  return configured;
-}
-
-function networkMode(): "sandbox" | "mainnet" {
-  const configured = configuredResearchNetwork();
-  if (configured === "mainnet" && process.env.ALLOW_UNTAGGED_X402 !== "1") {
+function assertMainnetResearchAllowed(): void {
+  if (process.env.ALLOW_UNTAGGED_X402 !== "1") {
     throw new Error(
       "Mainnet x402 research is blocked because Celo's facilitator currently omits ERC-8021 tags. " +
-      "Use sandbox or explicitly set ALLOW_UNTAGGED_X402=1 after reviewing the README.",
+      "To knowingly allow this untagged mainnet payment, set ALLOW_UNTAGGED_X402=1 after reviewing the README.",
     );
   }
-  return configured;
 }
 
 async function runBuy(args: string[]): Promise<string> {
@@ -93,10 +83,9 @@ export async function paidResearchReview(
   request: ProcurementRequest,
   offers: ComparedOffer[],
   approveSpend: (quote: string) => Promise<boolean>,
-): Promise<{ network: "sandbox" | "mainnet"; response?: string }> {
-  const network = networkMode();
+): Promise<{ network: "mainnet"; response?: string }> {
+  assertMainnetResearchAllowed();
   const body = buildBody(request, offers);
-  const networkArgs = network === "sandbox" ? ["--sandbox"] : [];
   const sharedArgs = [
     "-X", "POST",
     "-H", "content-type: application/json",
@@ -104,17 +93,16 @@ export async function paidResearchReview(
     CENCORI_URL,
   ];
 
-  const quote = await runBuy([...networkArgs, "quote", ...sharedArgs]);
+  const quote = await runBuy(["quote", ...sharedArgs]);
   console.log("\nExact buy quote (no payment has been made):\n" + quote);
   if (!await approveSpend(quote)) {
-    return { network };
+    return { network: "mainnet" };
   }
 
   const response = await runBuy([
-    ...networkArgs,
     "curl",
     "--max-amount", MAX_RESEARCH_AMOUNT,
     ...sharedArgs,
   ]);
-  return { network, response };
+  return { network: "mainnet", response };
 }

@@ -236,3 +236,13 @@ details.tech summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .how-steps li::before { content: counter(how); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 700; }
 .how-steps b { font-size: 15px; }
 .how-steps span { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+
+/* Delivery chat */
+.chat-thread { display: grid; gap: 10px; max-height: min(58vh, 560px); overflow-y: auto; margin: 14px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.02); }
+.chat-message { width: fit-content; max-width: min(88%, 520px); padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px 12px 12px 3px; background: var(--panel-2); overflow-wrap: anywhere; }
+.chat-message.mine { justify-self: end; border-radius: 12px 12px 3px 12px; border-color: var(--line-strong); background: rgba(255, 255, 255, 0.08); }
+.chat-message-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 4px; font-size: 12px; }
+.chat-message-meta time { color: var(--muted); }
+.chat-message p { margin: 0; white-space: pre-wrap; }
+.chat-empty { margin: auto; padding: 18px 0; text-align: center; }
+.chat-compose { display: grid; gap: 10px; }

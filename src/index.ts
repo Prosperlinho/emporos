@@ -4,7 +4,7 @@ import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { formatUsdc, compareOffers, validateOffer, validateRequest } from "./procurement.ts";
 import { paySupplier, procurementWalletAddress, registerAgent } from "./chain.ts";
-import { configuredResearchNetwork, paidResearchReview } from "./research.ts";
+import { paidResearchReview } from "./research.ts";
 import type { ComparedOffer, ProcurementRequest, PurchaseReceipt, SupplierOffer } from "./types.ts";
 
 const input = createInterface({ input: stdin, output: stdout });
@@ -83,7 +83,7 @@ function showShortlist(offers: ComparedOffer[]): void {
 }
 
 async function approveResearch(): Promise<boolean> {
-  console.log(`\nThis review costs at most ${process.env.BUY_RESEARCH_NETWORK === "mainnet" ? "0.01 USDC on Celo mainnet" : "0.01 test USDC on Celo Sepolia"}.`);
+  console.log("\nThis review costs at most 0.01 USDC on Celo mainnet.");
   console.log("The x402 result is advisory; it does not verify supplier claims.");
   return (await ask("Type PAY RESEARCH to authorize this one paid call: ")) === "PAY RESEARCH";
 }
@@ -104,9 +104,7 @@ async function procure(): Promise<void> {
   const offers = compareOffers(request, suppliedOffers);
   showShortlist(offers);
 
-  let paidResearch: PurchaseReceipt["paidResearch"] = {
-    network: configuredResearchNetwork(),
-  };
+  let paidResearch: PurchaseReceipt["paidResearch"] = { network: "mainnet" };
   if (
     offers.some((offer) => offer.eligible) &&
     (await ask("\nRequest an optional paid supplier-risk review through buy? (yes/no): ")).toLowerCase() === "yes"

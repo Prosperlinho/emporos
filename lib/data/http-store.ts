@@ -1,5 +1,5 @@
 // Live store: talks to the app's own /api/data routes (Postgres on Vercel).
-import type { Business, Order, Product, Supplier } from "../types.ts";
+import type { Business, DeliveryChat, DeliveryMessage, DeliveryParticipant, Order, Product, Supplier } from "../types.ts";
 import type { GroupSummary } from "../groups.ts";
 import type { PriceTrend } from "../prices.ts";
 import type { IncomingPayment, Store } from "./store.ts";
@@ -77,4 +77,15 @@ export const httpStore: Store = {
   },
   createOrder: (o) => api<Order>("POST", "orders", o),
   updateOrder: (id, patch) => api<Order>("PATCH", `orders/${id}`, patch),
+  async getDeliveryChat(id) {
+    try {
+      return await api<DeliveryChat>("GET", `orders/${id}/messages`);
+    } catch (error) {
+      if (error instanceof Error && /not found/i.test(error.message)) return null;
+      throw error;
+    }
+  },
+  async sendDeliveryMessage(id, body, _actorRole: DeliveryParticipant) {
+    return api<DeliveryMessage>("POST", `orders/${id}/messages`, { body });
+  },
 };

@@ -54,6 +54,15 @@ const SCHEMA = [
      created_at timestamptz not null default now()
    )`,
   `create index if not exists orders_business_idx on orders (business_id, created_at desc)`,
+  `create table if not exists order_messages (
+     id uuid primary key default gen_random_uuid(),
+     order_id uuid not null references orders (id) on delete cascade,
+     sender_id uuid not null references users (id) on delete cascade,
+     sender_role text not null check (sender_role in ('buyer', 'supplier')),
+     body text not null check (length(body) between 1 and 2000),
+     created_at timestamptz not null default now()
+   )`,
+  `create index if not exists order_messages_order_idx on order_messages (order_id, created_at)`,
   `create table if not exists email_codes (
      email text primary key,
      code_hash text not null,

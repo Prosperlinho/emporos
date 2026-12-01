@@ -192,6 +192,26 @@ export interface Order {
   groupId?: string;
 }
 
+export type DeliveryParticipant = "buyer" | "supplier";
+
+export interface DeliveryMessage {
+  id: string;
+  senderRole: DeliveryParticipant;
+  senderName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface DeliveryChat {
+  orderId: string;
+  item: string;
+  quantity: number;
+  deliveryArea: string;
+  buyerName: string;
+  supplierName: string;
+  messages: DeliveryMessage[];
+}
+
 export interface EscrowRecord {
   contract: string;
   /** bytes32 order id used on-chain. */

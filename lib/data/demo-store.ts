@@ -3,7 +3,7 @@ import { bestPriceSeries } from "../prices.ts";
 import { itemMatchScore, MIN_MATCH } from "../ranking.ts";
 import { DEMO_PRODUCTS, DEMO_SUPPLIERS, demoBusiness, demoGroups, demoPastOrders, demoPriceHistory } from "../seed.ts";
 import { groupSlug, groupStatus, hasBulkOffer, type GroupSummary } from "../groups.ts";
-import type { Business, Order, Product, Supplier } from "../types.ts";
+import type { Business, DeliveryChat, DeliveryMessage, DeliveryParticipant, Order, Product, Supplier } from "../types.ts";
 import { newId, type Store } from "./store.ts";
 
 const KEY = "emporos.demo.v4";
@@ -14,18 +14,24 @@ interface DemoState {
   products: Product[];
   orders: Order[];
   groups: GroupSummary[];
+  deliveryMessages: Record<string, DeliveryMessage[]>;
 }
 
 function load(): DemoState {
   const raw = localStorage.getItem(KEY);
   if (raw) {
     try {
-      return JSON.parse(raw) as DemoState;
+      const state = JSON.parse(raw) as DemoState;
+      if (!state.deliveryMessages) {
+        state.deliveryMessages = {};
+        save(state);
+      }
+      return state;
     } catch {
       // fall through to a fresh seed
     }
   }
-  const fresh: DemoState = { business: demoBusiness(), suppliers: DEMO_SUPPLIERS, products: DEMO_PRODUCTS, orders: demoPastOrders(), groups: demoGroups() };
+  const fresh: DemoState = { business: demoBusiness(), suppliers: DEMO_SUPPLIERS, products: DEMO_PRODUCTS, orders: demoPastOrders(), groups: demoGroups(), deliveryMessages: {} };
   save(fresh);
   return fresh;
 }
@@ -81,6 +87,7 @@ export const demoStore: Store = {
         deliveryDays: o.chosen.deliveryDays,
         supplierWallet: o.chosen.supplierWallet,
         escrow: o.escrow!,
+        status: o.status,
         delivered: o.status === "delivered",
       }));
   },
@@ -215,6 +222,41 @@ export const demoStore: Store = {
       const updated = { ...state.orders[index]!, ...patch, id };
       state.orders[index] = updated;
       return updated;
+    });
+  },
+  async getDeliveryChat(orderId) {
+    const state = load();
+    const order = state.orders.find((candidate) => candidate.id === orderId);
+    if (!order) return null;
+    if (order.status !== "paid" || order.escrow?.status === "refunded") {
+      throw new Error("Chat is only available while delivery is in progress.");
+    }
+    return {
+      orderId,
+      item: order.chosen.itemName,
+      quantity: order.request.quantity,
+      deliveryArea: order.request.deliveryArea,
+      buyerName: state.business.name,
+      supplierName: order.chosen.supplierName,
+      messages: state.deliveryMessages[orderId] ?? [],
+    };
+  },
+  async sendDeliveryMessage(orderId, body, actorRole: DeliveryParticipant) {
+    return mutate((state) => {
+      const order = state.orders.find((candidate) => candidate.id === orderId);
+      if (!order) throw new Error("Order not found.");
+      if (order.status !== "paid" || order.escrow?.status === "refunded") {
+        throw new Error("Chat is only available while delivery is in progress.");
+      }
+      const message: DeliveryMessage = {
+        id: newId("msg"),
+        senderRole: actorRole,
+        senderName: actorRole === "buyer" ? state.business.name : order.chosen.supplierName,
+        body,
+        createdAt: new Date().toISOString(),
+      };
+      state.deliveryMessages[orderId] = [...(state.deliveryMessages[orderId] ?? []), message];
+      return message;
     });
   },
 };

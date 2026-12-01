@@ -1,7 +1,7 @@
 import type { IncomingPayment } from "../server/repo.ts";
 import type { GroupSummary } from "../groups.ts";
 import type { PriceTrend } from "../prices.ts";
-import type { Business, Order, Product, Supplier } from "../types.ts";
+import type { Business, DeliveryChat, DeliveryMessage, DeliveryParticipant, Order, Product, Supplier } from "../types.ts";
 
 export type { IncomingPayment };
 
@@ -41,6 +41,8 @@ export interface Store {
   getOrder(id: string): Promise<Order | null>;
   createOrder(order: Omit<Order, "id" | "createdAt" | "businessId">): Promise<Order>;
   updateOrder(id: string, patch: Partial<Order>): Promise<Order>;
+  getDeliveryChat(orderId: string): Promise<DeliveryChat | null>;
+  sendDeliveryMessage(orderId: string, body: string, actorRole: DeliveryParticipant): Promise<DeliveryMessage>;
 }
 
 export function newId(prefix: string): string {

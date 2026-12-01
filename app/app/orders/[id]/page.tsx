@@ -173,6 +173,11 @@ export default function ReceiptPage() {
       )}
 
       <section className="stack" style={{ marginTop: 14 }}>
+        {o.status === "paid" && o.escrow?.status !== "refunded" && (
+          <Link className="btn block" href={`/app/orders/${o.id}/chat`}>
+            Message {o.chosen.supplierName}
+          </Link>
+        )}
         {canPay && (
           <>
             <button

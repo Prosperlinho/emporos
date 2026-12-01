@@ -32,7 +32,7 @@ export interface PurchaseReceipt {
   request: ProcurementRequest;
   offers: Array<Omit<ComparedOffer, "total"> & { total: string }>;
   paidResearch?: {
-    network: "sandbox" | "mainnet";
+    network: "mainnet";
     response?: string;
   };
   purchase?: {

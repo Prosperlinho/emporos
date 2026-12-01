@@ -7,7 +7,7 @@ import { isNaira } from "../money.ts";
 import type { PricePoint } from "../prices.ts";
 import { itemMatchScore, MIN_MATCH } from "../ranking.ts";
 import { groupSlug, groupStatus, hasBulkOffer, type GroupSummary, type PledgeStatus } from "../groups.ts";
-import type { Business, Order, Product, Supplier } from "../types.ts";
+import type { Business, DeliveryChat, DeliveryMessage, DeliveryParticipant, Order, Product, Supplier } from "../types.ts";
 import { db, type DbRow } from "./db.ts";
 import { HttpError, type SessionUser } from "./session.ts";
 
@@ -352,6 +352,91 @@ export async function updateOrder(user: SessionUser, id: string, input: unknown)
   return toOrder(row);
 }
 
+/* Delivery chat -------------------------------------------------------------- */
+
+const DeliveryMessageSchema = z.object({
+  body: z.string().trim().min(1).max(2000),
+});
+
+type DeliveryChatContext = Omit<DeliveryChat, "messages">;
+
+async function deliveryChatContext(user: SessionUser, id: string): Promise<DeliveryChatContext> {
+  const sql = await db();
+  const [row] = await sql`
+    select o.id, o.status, o.doc, b.doc as buyer, s.name as supplier_name
+    from orders o
+    join businesses b on b.id = o.business_id
+    left join suppliers s on s.id::text = o.doc->'chosen'->>'supplierId'
+    where o.id = ${id} and (b.owner_id = ${user.id} or s.owner_id = ${user.id})`;
+  if (!row) throw new HttpError(404, "Order not found.");
+  const order = row.doc as Order;
+  if (row.status !== "paid" || order.escrow?.status === "refunded") {
+    throw new HttpError(409, "Chat is only available while delivery is in progress.");
+  }
+  return {
+    orderId: row.id as string,
+    item: order.chosen.itemName,
+    quantity: order.request.quantity,
+    deliveryArea: order.request.deliveryArea,
+    buyerName: (row.buyer as Business).name,
+    supplierName: (row.supplier_name as string | null) ?? order.chosen.supplierName,
+  };
+}
+
+function toDeliveryMessage(row: DbRow, context: DeliveryChatContext): DeliveryMessage {
+  const senderRole = row.sender_role as DeliveryParticipant;
+  return {
+    id: row.id as string,
+    senderRole,
+    senderName: senderRole === "buyer" ? context.buyerName : context.supplierName,
+    body: row.body as string,
+    createdAt: new Date(row.created_at as string).toISOString(),
+  };
+}
+
+export async function getDeliveryChat(user: SessionUser, id: string): Promise<DeliveryChat> {
+  const context = await deliveryChatContext(user, id);
+  const sql = await db();
+  const rows = await sql`
+    select m.id, m.sender_role, m.body, m.created_at
+    from order_messages m
+    join orders o on o.id = m.order_id
+    join businesses b on b.id = o.business_id
+    left join suppliers s on s.id::text = o.doc->'chosen'->>'supplierId'
+    where o.id = ${id} and o.status = 'paid'
+      and o.doc->'escrow'->>'status' is distinct from 'refunded'
+      and (b.owner_id = ${user.id} or s.owner_id = ${user.id})
+    order by m.created_at desc
+    limit 200`;
+  return {
+    ...context,
+    messages: rows.reverse().map((row) => toDeliveryMessage(row, context)),
+  };
+}
+
+export async function sendDeliveryMessage(user: SessionUser, id: string, input: unknown): Promise<DeliveryMessage> {
+  const { body } = parse(DeliveryMessageSchema, input);
+  const context = await deliveryChatContext(user, id);
+  const sql = await db();
+  const [row] = await sql`
+    insert into order_messages (order_id, sender_id, sender_role, body)
+    select o.id, ${user.id},
+      case when b.owner_id = ${user.id} then 'buyer' else 'supplier' end,
+      ${body}
+    from orders o
+    join businesses b on b.id = o.business_id
+    left join suppliers s on s.id::text = o.doc->'chosen'->>'supplierId'
+    where o.id = ${id} and o.status = 'paid'
+      and o.doc->'escrow'->>'status' is distinct from 'refunded'
+      and (b.owner_id = ${user.id} or s.owner_id = ${user.id})
+    returning id, sender_role, body, created_at`;
+  if (!row) {
+    await deliveryChatContext(user, id);
+    throw new HttpError(409, "Could not send this message. Refresh the chat and try again.");
+  }
+  return toDeliveryMessage(row, context);
+}
+
 /* Public agent directory ----------------------------------------------------- */
 
 export interface PublicAgent {
@@ -422,6 +507,7 @@ export interface IncomingPayment {
   deliveryDays: number;
   supplierWallet: string;
   escrow: NonNullable<Order["escrow"]>;
+  status: Order["status"];
   delivered: boolean;
 }
 
@@ -451,6 +537,7 @@ export async function listIncomingPayments(user: SessionUser): Promise<IncomingP
       deliveryDays: doc.chosen.deliveryDays,
       supplierWallet: doc.chosen.supplierWallet,
       escrow: doc.escrow!,
+      status: r.status as Order["status"],
       delivered: r.status === "delivered",
     };
   });
