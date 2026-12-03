@@ -21,7 +21,6 @@ function supplierBody(s: Partial<Supplier>) {
 }
 
 export const httpStore: Store = {
-  mode: "live",
   async getBusiness() {
     return (await api<{ business: Business | null }>("GET", "business")).business;
   },

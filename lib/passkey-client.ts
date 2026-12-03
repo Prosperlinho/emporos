@@ -26,9 +26,9 @@ function friendly(error: unknown): Error {
 }
 
 /** Create an account (or add this device to the signed-in account) secured by fingerprint / Face ID. */
-export async function createAccountWithPasskey(name: string): Promise<void> {
+export async function createAccountWithPasskey(name: string, accountType: "buyer" | "supplier" = "buyer"): Promise<void> {
   try {
-    const { options } = await post<{ options: Parameters<typeof startRegistration>[0]["optionsJSON"] }>("passkey-register-options", { name });
+    const { options } = await post<{ options: Parameters<typeof startRegistration>[0]["optionsJSON"] }>("passkey-register-options", { name, accountType });
     const response = await startRegistration({ optionsJSON: options });
     await post("passkey-register", { response });
   } catch (error) {

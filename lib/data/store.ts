@@ -5,10 +5,7 @@ import type { Business, DeliveryChat, DeliveryMessage, DeliveryParticipant, Orde
 
 export type { IncomingPayment };
 
-export type StoreMode = "demo" | "live";
-
 export interface Store {
-  mode: StoreMode;
   getBusiness(): Promise<Business | null>;
   saveBusiness(business: Omit<Business, "id"> & { id?: string }): Promise<Business>;
 
@@ -19,7 +16,7 @@ export interface Store {
   listIncomingPayments(): Promise<IncomingPayment[]>;
   saveSupplier(supplier: Omit<Supplier, "id" | "verified"> & { id?: string }): Promise<Supplier>;
   deleteSupplier(id: string): Promise<void>;
-  /** Admins only in live mode. */
+  /** Admins only. */
   setSupplierVerified(id: string, verified: boolean): Promise<Supplier>;
 
   listProducts(supplierId?: string): Promise<Product[]>;

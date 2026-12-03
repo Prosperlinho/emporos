@@ -17,7 +17,7 @@ const dateLabel = (iso: string) => new Date(iso).toLocaleDateString("en-NG", { w
 
 /** Supplier side of pay-on-delivery: what's locked for you, and claim or refund. */
 export function IncomingPayments({ wallet }: { wallet: string }) {
-  const { store, mode } = useApp();
+  const { store } = useApp();
   const publicClient = useCeloPublicClient();
   const ownerSigner = useOwnerSigner();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -29,7 +29,7 @@ export function IncomingPayments({ wallet }: { wallet: string }) {
       const list = (await store.listIncomingPayments()).filter((p) => !wallet || p.supplierWallet.toLowerCase() === wallet.toLowerCase());
       const withChain = await Promise.all(
         list.map(async (p): Promise<Row> => {
-          if (mode === "demo" || !publicClient) return { ...p, chain: p.escrow.status === "locked" ? "locked" : p.escrow.status };
+          if (!publicClient) return { ...p, chain: p.escrow.status === "locked" ? "locked" : p.escrow.status };
           const deal = await readDeal(publicClient, p.escrow.orderKey as Hex, p.escrow.contract as `0x${string}`).catch(() => null);
           return { ...p, ...(deal ? { chain: deal.status } : {}) };
         }),
@@ -39,7 +39,7 @@ export function IncomingPayments({ wallet }: { wallet: string }) {
       setMsg({ text: errorText(e), error: true });
       setRows([]);
     }
-  }, [mode, publicClient, store, wallet]);
+  }, [publicClient, store, wallet]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -47,11 +47,6 @@ export function IncomingPayments({ wallet }: { wallet: string }) {
     setBusy(row.orderId);
     setMsg(null);
     try {
-      if (mode === "demo") {
-        setMsg({ text: action === "claim" ? "Sample: payment claimed." : "Sample: order cancelled and refunded." });
-        setRows((r) => r?.map((x) => (x.orderId === row.orderId ? { ...x, chain: action === "claim" ? "released" : "refunded" } : x)) ?? null);
-        return;
-      }
       const key = row.escrow.orderKey as Hex;
       let hash: string;
       if (ownerSigner && ownerSigner.account.address.toLowerCase() === row.supplierWallet.toLowerCase() && publicClient) {

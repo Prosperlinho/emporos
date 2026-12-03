@@ -9,15 +9,13 @@ import { GroupCard } from "./GroupCard.tsx";
 
 /** The page behind a shared group link. */
 export function GroupInvite({ slug }: { slug: string }) {
-  const { ready, store, setMode } = useApp();
+  const { ready, store } = useApp();
   const [group, setGroup] = useState<GroupSummary | null | undefined>(undefined);
 
   useEffect(() => {
     if (!ready) return;
-    // Sample links open in sample mode; real links in the live app.
-    if (slug.endsWith("-sample")) setMode("demo");
     store.getGroup(slug).then(setGroup, () => setGroup(null));
-  }, [ready, slug, store, setMode]);
+  }, [ready, slug, store]);
 
   if (group === undefined) return <p className="lx-dir-empty">Loading…</p>;
   if (group === null) {
@@ -25,7 +23,7 @@ export function GroupInvite({ slug }: { slug: string }) {
       <>
         <h1>Group not found.</h1>
         <p className="lx-dir-empty">
-          This group may have closed or the link is wrong. <Link href="/app?demo=1">Try Emporos with sample data</Link> or <Link href="/start">start your own</Link>.
+          This group may have closed or the link is wrong. <Link href="/start">Create your shop account</Link> or <Link href="/login">sign in</Link>.
         </p>
       </>
     );

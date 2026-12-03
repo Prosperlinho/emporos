@@ -9,9 +9,8 @@ import { addressUrl, shortAddress } from "@/lib/chain/config.ts";
 import type { Business, Product, Supplier, TokenSymbol } from "@/lib/types.ts";
 
 export default function SuppliersPage() {
-  const { store, business, setBusiness, mode, user } = useApp();
-  // Demo users can try verification; in live mode only admins (ADMIN_WALLETS / ADMIN_EMAILS) can.
-  const canVerify = mode === "demo" || Boolean(user?.isAdmin);
+  const { store, business, setBusiness, user } = useApp();
+  const canVerify = Boolean(user?.isAdmin);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
@@ -115,7 +114,7 @@ export default function SuppliersPage() {
                 {s.walletAddress ? (
                   <span className="muted">
                     Can receive payments ✓{" "}
-                    {mode === "live" && <a href={addressUrl(s.walletAddress)} target="_blank" rel="noreferrer" className="mono">{shortAddress(s.walletAddress)} ↗</a>}
+                    <a href={addressUrl(s.walletAddress)} target="_blank" rel="noreferrer" className="mono">{shortAddress(s.walletAddress)} ↗</a>
                   </span>
                 ) : (
                   <span style={{ color: "var(--amber)" }}>Can&apos;t be paid yet: no payout account</span>

@@ -1,6 +1,6 @@
 // Shape returned by /api/fx/quote. Amounts are base-unit integer strings (JSON-safe bigints).
 export interface FxQuote {
-  provider: "textile" | "0x" | "demo";
+  provider: "0x";
   /** True only when `transaction` can be signed and sent as-is (before attribution tagging). */
   executable: boolean;
   sellToken: `0x${string}`;

@@ -111,8 +111,3 @@ export function providerFor(policy: AgentPolicy | undefined): AgentWalletProvide
 export function hasLocalKey(businessId: string): boolean {
   return typeof localStorage !== "undefined" && localStorage.getItem(keyName(businessId)) !== null;
 }
-
-/** Demo mode only: forget a simulated agent without touching the chain. */
-export function forgetLocalKey(businessId: string): void {
-  localStorage.removeItem(keyName(businessId));
-}

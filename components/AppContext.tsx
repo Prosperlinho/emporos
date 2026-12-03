@@ -1,17 +1,15 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { demoStore } from "@/lib/data/demo-store.ts";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { httpStore } from "@/lib/data/http-store.ts";
-import type { Store, StoreMode } from "@/lib/data/store.ts";
+import type { Store } from "@/lib/data/store.ts";
 import type { Business } from "@/lib/types.ts";
-
-const MODE_KEY = "emporos.mode";
 
 export interface SessionUser {
   id: string;
   email?: string;
   wallet?: string;
+  accountType: "buyer" | "supplier";
   isAdmin: boolean;
 }
 
@@ -23,16 +21,14 @@ interface MeResponse {
 
 interface AppState {
   ready: boolean;
-  mode: StoreMode;
   store: Store;
-  /** A database is connected, so live mode and sign-in are available. */
+  /** A database is connected, so sign-in is available. */
   configured: boolean;
   emailLogin: boolean;
   user: SessionUser | null;
   business: Business | null;
   /** The business lookup for the current user has finished at least once. */
   businessLoaded: boolean;
-  setMode(mode: StoreMode): void;
   refreshUser(): Promise<SessionUser | null>;
   refreshBusiness(): Promise<Business | null>;
   setBusiness(business: Business): void;
@@ -43,14 +39,13 @@ const AppContext = createContext<AppState | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
-  const [mode, setModeState] = useState<StoreMode>("demo");
   const [configured, setConfigured] = useState(false);
   const [emailLogin, setEmailLogin] = useState(false);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [business, setBusiness] = useState<Business | null>(null);
   const [businessLoaded, setBusinessLoaded] = useState(false);
 
-  const store = useMemo<Store>(() => (mode === "live" && configured ? httpStore : demoStore), [mode, configured]);
+  const store = httpStore;
 
   const refreshUser = useCallback(async () => {
     try {
@@ -70,21 +65,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void (async () => {
       await refreshUser().then(() => undefined);
-      const params = new URLSearchParams(window.location.search);
-      const stored = localStorage.getItem(MODE_KEY) as StoreMode | null;
-      const wanted: StoreMode = params.get("demo") === "1" ? "demo" : stored ?? "live";
-      setModeState(wanted);
-      localStorage.setItem(MODE_KEY, wanted);
+      localStorage.removeItem("emporos.mode");
+      localStorage.removeItem("emporos.demo.v4");
       setReady(true);
     })();
   }, [refreshUser]);
 
-  // Without a database there is only the demo.
-  const effectiveMode: StoreMode = configured ? mode : "demo";
-
   const refreshBusiness = useCallback(async () => {
-    if (effectiveMode === "live" && !user) {
+    if (!user) {
       setBusiness(null);
+      setBusinessLoaded(true);
       return null;
     }
     setBusinessLoaded(false);
@@ -98,16 +88,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusinessLoaded(true);
     }
-  }, [effectiveMode, store, user]);
+  }, [store, user]);
 
   useEffect(() => {
     if (ready) void refreshBusiness();
   }, [ready, refreshBusiness]);
-
-  const setMode = useCallback((next: StoreMode) => {
-    localStorage.setItem(MODE_KEY, next);
-    setModeState(next);
-  }, []);
 
   const signOut = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
@@ -117,14 +102,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value: AppState = {
     ready,
-    mode: effectiveMode,
     store,
     configured,
     emailLogin,
     user,
     business,
     businessLoaded,
-    setMode,
     refreshUser,
     refreshBusiness,
     setBusiness,

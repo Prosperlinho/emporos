@@ -1,6 +1,6 @@
 // "Buy together": shops pledge to a group order at a supplier's bulk price. When pledges reach
 // the bulk minimum, each shop pays its own share (locked in the pay-on-delivery escrow).
-// Pure helpers shared by the server, sample mode and tests.
+// Pure helpers shared by the server and tests.
 import { fromKobo, toKobo } from "./money.ts";
 import type { Product, PurchaseRequest, RankedQuote, Supplier } from "./types.ts";
 

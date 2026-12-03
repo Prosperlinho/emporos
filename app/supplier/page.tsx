@@ -15,7 +15,7 @@ import type { Product, Supplier } from "@/lib/types.ts";
 const emptyProduct = { name: "", unit: "", unitPrice: "", deliveryFee: "0", stock: "", deliveryDays: "", deliveryAreas: "", bulkPrice: "", bulkMin: "" };
 
 export default function SupplierPortal() {
-  const { ready, mode, user, store } = useApp();
+  const { ready, user, store } = useApp();
   const [mine, setMine] = useState<Supplier[]>([]);
   const [selected, setSelected] = useState<string>("");
   const [products, setProducts] = useState<Product[]>([]);
@@ -25,7 +25,7 @@ export default function SupplierPortal() {
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [creatingPayout, setCreatingPayout] = useState(false);
 
-  const needsLogin = mode === "live" && !user;
+  const needsLogin = !user;
 
   const load = useCallback(async () => {
     if (needsLogin) return;
@@ -133,7 +133,7 @@ export default function SupplierPortal() {
     <>
       <header className="topbar">
         <Link className="brand" href="/"><LogoMark size={26} /><span>emporos</span></Link>
-        <span className="badge">Supplier portal{mode === "demo" ? " · demo" : ""}</span>
+        <span className="badge">Supplier portal</span>
       </header>
       <main className="shell">
         <section className="page-head">
@@ -150,6 +150,7 @@ export default function SupplierPortal() {
           <section className="panel">
             <p>Sign in to manage your listings.</p>
             <Link className="btn primary block" href="/login?next=/supplier">Sign in</Link>
+            <Link className="btn block" href="/start?type=supplier">New supplier? Create an account</Link>
           </section>
         ) : (
           <>
@@ -182,11 +183,9 @@ export default function SupplierPortal() {
                 ) : (
                   <div className="field">
                     <span>Where you get paid</span>
-                    {mode === "live" ? (
-                      <button type="button" className="btn block" disabled={creatingPayout} onClick={() => void createPayout()}>
-                        {creatingPayout ? "One moment…" : "Create my payout account (fingerprint / Face ID)"}
-                      </button>
-                    ) : null}
+                    <button type="button" className="btn block" disabled={creatingPayout} onClick={() => void createPayout()}>
+                      {creatingPayout ? "One moment…" : "Create my payout account (fingerprint / Face ID)"}
+                    </button>
                     <details className="tech">
                       <summary>I already have a Celo wallet</summary>
                       <input className="mono" style={{ marginTop: 8 }} value={profile.walletAddress} onChange={(e) => setProfile({ ...profile, walletAddress: e.target.value.trim() })} placeholder="0x…" />
@@ -201,7 +200,7 @@ export default function SupplierPortal() {
 
             {current && <IncomingPayments wallet={current.walletAddress} />}
             {current && <SupplierGroups />}
-            {current?.walletAddress && mode === "live" && (
+            {current?.walletAddress && (
               <WithdrawPanel
                 wallet={current.walletAddress as `0x${string}`}
                 title="Cash out"

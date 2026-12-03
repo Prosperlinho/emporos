@@ -15,7 +15,7 @@ import type { Order } from "@/lib/types.ts";
 
 export default function ReceiptPage() {
   const { id } = useParams<{ id: string }>();
-  const { store, mode, business } = useApp();
+  const { store, business } = useApp();
   const publicClient = useCeloPublicClient();
   const { pay, steps, running, ownerConnected } = usePayOrder();
   const escrowAction = useEscrowAction();
@@ -71,7 +71,6 @@ export default function ReceiptPage() {
 
       {message && <div className={`notice ${message.error ? "error" : "ok"}`}>{message.text}</div>}
       {o.error && o.status !== "paid" && o.status !== "delivered" && <div className="notice error" style={{ marginTop: 8 }}>{o.error}</div>}
-      {o.simulated && <div className="notice warn" style={{ marginTop: 8 }}>Sample order. No real payment was made.</div>}
       {o.escrow && (
         <div className={`notice ${o.escrow.status === "disputed" ? "error" : o.escrow.status === "locked" ? "warn" : "ok"} escrow-note`} style={{ marginTop: 8 }}>
           {o.escrow.status === "locked" && (
@@ -112,26 +111,26 @@ export default function ReceiptPage() {
         <dl className="kv" style={{ marginTop: 10 }}>
           <dt>Paid by</dt><dd>{o.paidBy === "agent" ? "Emporos, automatically" : o.paidBy === "owner" ? "You approved it" : "Not paid yet"}</dd>
           <dt>To</dt><dd>{o.chosen.supplierName}</dd>
-          <dt>Proof of payment</dt><dd><TxLink hash={o.paymentTxHash} simulated={o.simulated} label="View" /></dd>
+          <dt>Proof of payment</dt><dd><TxLink hash={o.paymentTxHash} label="View" /></dd>
         </dl>
         <details className="tech">
           <summary>Technical details</summary>
           <dl className="kv" style={{ marginTop: 10 }}>
-            {o.payer && <><dt>From</dt><dd className="mono">{o.simulated ? o.payer : <a href={addressUrl(o.payer)} target="_blank" rel="noreferrer">{shortAddress(o.payer)} ↗</a>}</dd></>}
+            {o.payer && <><dt>From</dt><dd className="mono"><a href={addressUrl(o.payer)} target="_blank" rel="noreferrer">{shortAddress(o.payer)} ↗</a></dd></>}
             <dt>Supplier wallet</dt><dd className="mono">{o.chosen.supplierWallet ? shortAddress(o.chosen.supplierWallet) : "—"}</dd>
             <dt>Paid in</dt><dd>cNGN on Celo</dd>
-            <dt>Transaction</dt><dd><TxLink hash={o.paymentTxHash} simulated={o.simulated} /></dd>
+            <dt>Transaction</dt><dd><TxLink hash={o.paymentTxHash} /></dd>
             {o.fx && (
               <>
                 <dt>Exchange rate</dt><dd>1 USD₮ = {o.fx.rate} cNGN ({o.fx.provider})</dd>
                 <dt>Exchanged</dt><dd>{o.fx.sellAmountUsdt} USD₮ → {o.fx.buyAmountCngn} cNGN</dd>
-                {o.fx.approveTxHash && <><dt>Approve tx</dt><dd><TxLink hash={o.fx.approveTxHash} simulated={o.simulated} /></dd></>}
-                {o.fx.swapTxHash && <><dt>Exchange tx</dt><dd><TxLink hash={o.fx.swapTxHash} simulated={o.simulated} /></dd></>}
+                {o.fx.approveTxHash && <><dt>Approve tx</dt><dd><TxLink hash={o.fx.approveTxHash} /></dd></>}
+                {o.fx.swapTxHash && <><dt>Exchange tx</dt><dd><TxLink hash={o.fx.swapTxHash} /></dd></>}
               </>
             )}
           </dl>
         </details>
-        {o.status === "paying" && o.paymentTxHash && !o.simulated && (
+        {o.status === "paying" && o.paymentTxHash && (
           <button className="btn block" style={{ marginTop: 12 }} disabled={busy} onClick={() => void recheck()}>Re-check on Celo</button>
         )}
       </section>
@@ -169,7 +168,7 @@ export default function ReceiptPage() {
       </section>
 
       {(running || steps.some((s) => s.status !== "pending")) && (
-        <section className="panel"><StepList steps={steps} simulated={mode === "demo"} /></section>
+        <section className="panel"><StepList steps={steps} /></section>
       )}
 
       <section className="stack" style={{ marginTop: 14 }}>
@@ -182,12 +181,12 @@ export default function ReceiptPage() {
           <>
             <button
               className="btn primary block"
-              disabled={busy || running || (mode === "live" && (!ownerConnected || liveReadiness().length > 0 || !setupComplete(business)))}
+              disabled={busy || running || !ownerConnected || liveReadiness().length > 0 || !setupComplete(business)}
               onClick={() => void act(() => pay(o, "owner"), "Payment confirmed.")}
             >
               Approve &amp; pay {formatNaira(o.amount)}
             </button>
-            {mode === "live" && !ownerConnected && <p className="small muted">Connect your wallet to approve.</p>}
+            {!ownerConnected && <p className="small muted">Connect your wallet to approve.</p>}
             <button className="btn block" disabled={busy || running} onClick={() => void act(() => store.updateOrder(o.id, { status: "cancelled" }), "Order cancelled.")}>
               Cancel order
             </button>

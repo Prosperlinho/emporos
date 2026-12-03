@@ -91,7 +91,6 @@ const OrderPatchSchema = z.strictObject({
   payer: z.string().max(80).optional(),
   fx: z.looseObject({}).optional(),
   error: z.string().max(1000).optional(),
-  simulated: z.boolean().optional(),
   paidAt: z.string().max(40).optional(),
   deliveredAt: z.string().max(40).optional(),
   groupId: z.string().uuid().optional(),

@@ -4,21 +4,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { providerFor } from "@/lib/agent-wallet.ts";
 import { PaymentError } from "@/lib/chain/tx.ts";
-import { formatUnits } from "viem";
-import { fromKobo, koboToTokenUnits, toKobo } from "@/lib/money.ts";
+import { fromKobo, toKobo } from "@/lib/money.ts";
 import { escrowOrderId, ESCROW_ADDRESS, releaseAtFor } from "@/lib/escrow/index.ts";
 import { initialSteps, payInCngn, type PayStep, type StepId } from "@/lib/payments.ts";
-import type { FxQuote } from "@/lib/fx/types.ts";
-import type { FxRecord, Order } from "@/lib/types.ts";
+import type { Order } from "@/lib/types.ts";
 import { useApp } from "./AppContext.tsx";
 import { useCeloPublicClient, useOwnerSigner } from "./hooks.ts";
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const fakeHash = () =>
-  `0x${Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("")}` as `0x${string}`;
-
 export function usePayOrder() {
-  const { mode, store, business, setBusiness } = useApp();
+  const { store, business, setBusiness } = useApp();
   const ownerSigner = useOwnerSigner();
   const publicClient = useCeloPublicClient();
   const queryClient = useQueryClient();
@@ -45,8 +39,6 @@ export function usePayOrder() {
           ESCROW_ADDRESS
             ? { escrow: { contract: ESCROW_ADDRESS, orderKey, releaseAt: new Date(Number(releaseAt) * 1000).toISOString(), status: "locked", buyer } }
             : {};
-
-        if (mode === "demo") return await simulate(order, by);
 
         if (!publicClient) throw new Error("Celo RPC is not available.");
 
@@ -140,54 +132,10 @@ export function usePayOrder() {
         setRunning(false);
         void queryClient.invalidateQueries({ queryKey: ["balances"] });
       }
-
-      async function simulate(o: Order, payer: "agent" | "owner"): Promise<Order> {
-        const payerAddress = payer === "agent" ? business!.agent?.address ?? "demo-agent" : "demo-owner";
-        await store.updateOrder(o.id, { status: "paying", paidBy: payer, payer: payerAddress, simulated: true });
-        onStep("check", { status: "active" });
-        await wait(500);
-        onStep("check", { status: "done", detail: "Demo wallet: 2,000 USD₮, ₦0 cNGN" });
-        onStep("fx", { status: "active" });
-        const units = koboToTokenUnits(toKobo(o.amount), 6);
-        const response = await fetch(`/api/fx/quote?demo=1&decimals=6&buyAmount=${units}&taker=0x${"9".repeat(40)}`);
-        const quote = (await response.json()) as FxQuote;
-        const fx: FxRecord = {
-          provider: "demo",
-          rate: quote.rate,
-          sellAmountUsdt: formatUnits(BigInt(quote.sellAmount), 6),
-          buyAmountCngn: o.amount,
-        };
-        onStep("fx", { status: "done", detail: `Demo rate: 1 USD₮ ≈ ${quote.rate} cNGN, selling ${fx.sellAmountUsdt} USD₮` });
-        for (const id of ["approve", "swap", "transfer"] as const) {
-          onStep(id, { status: "active" });
-          await wait(650);
-          const hash = fakeHash();
-          if (id === "approve") fx.approveTxHash = hash;
-          if (id === "swap") fx.swapTxHash = hash;
-          onStep(id, { status: "done", hash });
-          if (id === "transfer") {
-            const sampleRelease = new Date(Date.now() + (o.chosen.deliveryDays + 2) * 86_400_000).toISOString();
-            const updated = await store.updateOrder(o.id, {
-              status: "paid",
-              fx,
-              paymentTxHash: hash,
-              paidAt: new Date().toISOString(),
-              simulated: true,
-              escrow: { contract: `0x${"e5".repeat(20)}`, orderKey: escrowOrderId(o.id), releaseAt: sampleRelease, status: "locked", buyer: payerAddress },
-            });
-            if (payer === "agent" && business!.agent) {
-              const spent = fromKobo(toKobo(business!.agent.spent) + toKobo(o.amount));
-              setBusiness(await store.saveBusiness({ ...business!, agent: { ...business!.agent, spent } }));
-            }
-            return updated;
-          }
-        }
-        throw new Error("unreachable");
-      }
     },
-    [business, mode, onStep, ownerSigner, publicClient, queryClient, setBusiness, store],
+    [business, onStep, ownerSigner, publicClient, queryClient, setBusiness, store],
   );
 
   // The owner can approve with a connected wallet, or with fingerprint from their Emporos balance.
-  return { pay, steps, running, ownerConnected: Boolean(ownerSigner || (mode === "live" && business?.altanaWallet)) };
+  return { pay, steps, running, ownerConnected: Boolean(ownerSigner || business?.altanaWallet) };
 }

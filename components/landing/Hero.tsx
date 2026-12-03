@@ -113,8 +113,8 @@ export function Hero() {
                   <span>cNGN</span>
                 </div>
                 <div className="lx-term-paid">
-                  <small>Paid · Celo</small>
-                  <b>₦1,840,000</b>
+                  <small>Order status · Celo</small>
+                  <b>Payment secured</b>
                 </div>
               </div>
             </div>
@@ -122,12 +122,12 @@ export function Hero() {
             <div className="lx-device lx-phone" aria-hidden="true">
               <div className="lx-phone-front">
                 <div className="lx-screen">
-                  <div className="lx-scr-top"><span className="lx-scr-dot" /> Agent</div>
-                  <div className="lx-scr-input">50 bags of rice, under ₦2m, Lagos, 5 days</div>
-                  <div className="lx-scr-chips"><span>50 × rice</span><span>≤ ₦2m</span><span>Lagos</span><span>5 days</span></div>
-                  <div className="lx-scr-row best"><span>Ada Grains<small>2 days · 120 in stock</small></span><b>₦1.84m</b></div>
-                  <div className="lx-scr-row"><span>Okon Wholesale<small>4 days · 60 in stock</small></span><b>₦1.83m</b></div>
-                  <div className="lx-scr-pay">Pay ₦1,840,000</div>
+                  <div className="lx-scr-top"><span className="lx-scr-dot" /> Emporos</div>
+                  <div className="lx-scr-input">Describe what your shop needs</div>
+                  <div className="lx-scr-chips"><span>Item</span><span>Budget</span><span>Delivery</span></div>
+                  <div className="lx-scr-row best"><span>Compare suppliers<small>Price · availability · delivery</small></span><b>✓</b></div>
+                  <div className="lx-scr-row"><span>Choose with confidence<small>See the reasons before approval</small></span><b>→</b></div>
+                  <div className="lx-scr-pay">Review order</div>
                 </div>
               </div>
               <div className="lx-phone-side">{Array.from({ length: 14 }, (_, i) => <span key={i} />)}</div>
@@ -139,7 +139,6 @@ export function Hero() {
           <h2>Emporos <span>Agent</span></h2>
           <p>The restocking agent that buys right<br />and pays suppliers in naira</p>
           <Link href="/start" className="lx-pill">Get started</Link>
-          <Link href="/app?demo=1" className="lx-ghost">Try with sample data</Link>
         </div>
       </div>
     </section>

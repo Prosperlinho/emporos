@@ -138,8 +138,11 @@ async function route(action: string, method: string, request: Request) {
       return emailVerify(request);
     case "POST passkey-register-options": {
       requireDb();
-      const { name } = (await readJson(request)) as { name?: unknown };
-      return passkeys.registrationOptions(request, typeof name === "string" ? name : "");
+      const { name, accountType } = (await readJson(request)) as { name?: unknown; accountType?: unknown };
+      if (accountType !== undefined && accountType !== "buyer" && accountType !== "supplier") {
+        throw new HttpError(400, "Invalid account type.");
+      }
+      return passkeys.registrationOptions(request, typeof name === "string" ? name : "", accountType === "supplier" ? "supplier" : "buyer");
     }
     case "POST passkey-register": {
       requireDb();

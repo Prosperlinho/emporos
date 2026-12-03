@@ -92,12 +92,12 @@ export async function payInCngn(args: {
     for (const id of ["fx", "approve", "swap"] as const) step(id, "skipped", { detail: "Enough cNGN already" });
   } else {
     step("fx", "active");
-    const quote = await fetchFxQuote(shortfall, decimals, payer);
+    const quote = await withStep("fx", onStep, () => fetchFxQuote(shortfall, decimals, payer));
     if (!quote.executable || !quote.transaction) {
       step("fx", "error", { detail: quote.note ?? `${quote.provider} quote is not executable` });
       throw new PaymentError(
         "fx_unavailable",
-        `No live USD₮→cNGN route is configured (${quote.provider}). Top up cNGN directly or configure an FX provider.`,
+        `The ${quote.provider} quote cannot be executed. Top up cNGN directly or check whether USD₮→cNGN liquidity is available.`,
       );
     }
     const sellAmount = BigInt(quote.sellAmount);

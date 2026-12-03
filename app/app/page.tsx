@@ -18,16 +18,9 @@ import { formatNaira, isNaira } from "@/lib/money.ts";
 import { isCompleteRequest, missingFields } from "@/lib/parse.ts";
 import { itemMatchScore, MIN_MATCH, recommend, servesArea, type TrackRecords } from "@/lib/ranking.ts";
 import { hasHistory, trackLabel } from "@/lib/reputation.ts";
-import { DEMO_TRACKS } from "@/lib/seed.ts";
 import { useCeloPublicClient } from "@/components/hooks.ts";
 import { checkRules } from "@/lib/rules.ts";
 import type { Order, ParsedRequest, PurchaseRequest, Recommendation, RuleCheck } from "@/lib/types.ts";
-
-const EXAMPLES = [
-  "50 bags of rice, under ₦2m, Lagos, 5 days",
-  "20 cartons of noodles to Lagos within 3 days, budget ₦300k",
-  "30 jerrycans of groundnut oil, max ₦1.5m, Lagos, 2 days",
-];
 
 const FIELD_LABEL: Record<keyof PurchaseRequest, string> = {
   item: "Item",
@@ -40,13 +33,11 @@ const FIELD_LABEL: Record<keyof PurchaseRequest, string> = {
 const AUTO_PAY_SECONDS = 5;
 
 export default function AgentPage() {
-  const { mode, store, business, setBusiness } = useApp();
+  const { store, business, setBusiness } = useApp();
   const { pay, steps, running, ownerConnected } = usePayOrder();
   const publicClient = useCeloPublicClient();
 
-  /** Delivery records: sample data in sample mode, the escrow contract on the live site. */
   async function loadTracks(wallets: string[]): Promise<TrackRecords> {
-    if (mode === "demo") return DEMO_TRACKS;
     if (!publicClient || wallets.length === 0) return {};
     const { ESCROW_ADDRESS, readTrackRecords } = await import("@/lib/escrow/index.ts");
     if (!ESCROW_ADDRESS) return {};
@@ -71,10 +62,10 @@ export default function AgentPage() {
   const [startingGroup, setStartingGroup] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const readiness = mode === "live" ? liveReadiness() : [];
+  const readiness = liveReadiness();
   const setup = setupSteps(business);
   // Live shops can search before setup is done, but nothing is paid until all four steps are complete.
-  const setupDone = mode === "demo" || setup.every((s) => s.done);
+  const setupDone = setup.every((s) => s.done);
   const watchedTarget = trend ? business?.watches?.find((w) => w.item === trend.item)?.target : undefined;
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
@@ -226,7 +217,7 @@ export default function AgentPage() {
         <p>Item, quantity, budget, place, deadline.</p>
       </section>
 
-      {mode === "live" && <SetupChecklist steps={setup} />}
+      <SetupChecklist steps={setup} />
       {!rec && !fields && <GroupsNear />}
       {!rec && !fields && (
         <HomeCards
@@ -246,7 +237,7 @@ export default function AgentPage() {
         <form onSubmit={(e) => { e.preventDefault(); void understand(); }} className="stack">
           <label className="field">
             <span>Request</span>
-            <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={EXAMPLES[0]} maxLength={600} />
+            <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Describe the item, quantity, budget, delivery area, and deadline." maxLength={600} />
           </label>
           <button className="btn primary block" type="submit" disabled={parsing}>
             {parsing ? "Reading…" : "Find supplier →"}
@@ -269,13 +260,6 @@ export default function AgentPage() {
               <q>{heard.transcript}</q>
             </div>
           )}
-          <div className="chips">
-            {EXAMPLES.map((example) => (
-              <button key={example} type="button" className="chip" onClick={() => { setText(example); void understand(example); }}>
-                {example}
-              </button>
-            ))}
-          </div>
         </form>
       </section>
 
@@ -423,9 +407,8 @@ export default function AgentPage() {
               <h2>Paid {formatNaira(order.amount)} to {order.chosen.supplierName}</h2>
               <p className="sub">
                 {order.paidBy === "agent" ? "Paid automatically, within your limit." : "You approved this payment."}
-                {order.simulated ? " (Sample, no real payment.)" : ""}
               </p>
-              <StepList steps={steps} simulated={order.simulated} />
+              <StepList steps={steps} />
               {order.paidBy === "owner" && business && !business.rules.approvedSupplierIds.includes(order.chosen.supplierId) && (
                 <button className="btn block" type="button" style={{ marginTop: 14 }} onClick={() => void trustSupplier()}>
                   Trust {order.chosen.supplierName} for automatic payments
@@ -440,7 +423,7 @@ export default function AgentPage() {
             <>
               <h2>Paying {order.chosen.supplierName}…</h2>
               <p className="sub">{order.paidBy === "owner" ? "Confirm with your fingerprint or wallet." : "This takes a few seconds."}</p>
-              <StepList steps={steps} simulated={mode === "demo"} />
+              <StepList steps={steps} />
             </>
           ) : ruleCheck.withinRules && countdown !== null ? (
             <>
@@ -457,18 +440,18 @@ export default function AgentPage() {
                 </ul>
               )}
               {order.error && <div className="notice error" style={{ margin: "10px 0" }}>{order.error}</div>}
-              {order.status === "failed" && steps.some((s) => s.status !== "pending") && <StepList steps={steps} simulated={mode === "demo"} />}
+              {order.status === "failed" && steps.some((s) => s.status !== "pending") && <StepList steps={steps} />}
               <div className="stack" style={{ marginTop: 12 }}>
                 <button
                   className="btn primary block"
                   type="button"
-                  disabled={readiness.length > 0 || !setupDone || (mode === "live" && !ownerConnected)}
+                  disabled={readiness.length > 0 || !setupDone || !ownerConnected}
                   onClick={() => void runPayment(order, "owner")}
                 >
                   Approve &amp; pay {formatNaira(order.amount)}
                 </button>
                 {!setupDone && <p className="small muted">Finish setup above to unlock payments.</p>}
-                {setupDone && mode === "live" && !ownerConnected && <p className="small muted">Connect your wallet to approve.</p>}
+                {setupDone && !ownerConnected && <p className="small muted">Connect your wallet to approve.</p>}
                 <Link className="btn block" href={`/app/orders/${order.id}`}>Save for later</Link>
               </div>
             </>

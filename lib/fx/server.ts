@@ -1,6 +1,7 @@
 // Server-only FX providers for USD₮ → cNGN. Keep API keys here, never in NEXT_PUBLIC_*.
 import "server-only";
 import { formatUnits, getAddress, type Address } from "viem";
+import { selectLiveFxProvider } from "./config.ts";
 import type { FxQuote } from "./types.ts";
 
 const USDT_DECIMALS = 6;
@@ -26,20 +27,6 @@ function rateOf(sell: bigint, buy: bigint, buyDecimals: number): string {
   const scaled = (buy * 10n ** BigInt(USDT_DECIMALS) * 10_000n) / (sell * 10n ** BigInt(buyDecimals));
   return formatUnits(scaled, 4);
 }
-
-/**
- * Textile FX. Its public API was not documented when this was written, so this adapter is a
- * placeholder: it reports "not configured" and the app falls back to another provider.
- * To finish it, implement `quote()` against Textile's spec and return a transaction whose
- * calldata can be suffixed with the ERC-8021 attribution tag (the client appends it).
- */
-const textile: FxProvider = {
-  name: "textile",
-  configured: () => false,
-  async quote() {
-    throw new Error("Textile FX adapter is not implemented yet. Add Textile's API spec to enable it.");
-  },
-};
 
 /** 0x Swap API v2 (AllowanceHolder). 0x supports Celo; cNGN liquidity depends on its sources. */
 const zeroX: FxProvider = {
@@ -94,30 +81,6 @@ const zeroX: FxProvider = {
   },
 };
 
-/** Indicative only. Lets the demo show an FX step; never executable. */
-const demo: FxProvider = {
-  name: "demo",
-  configured: () => true,
-  async quote(request) {
-    const rate = process.env.FX_DEMO_RATE ?? "1450";
-    const [whole = "0", fraction = ""] = rate.split(".");
-    const rate4 = BigInt(whole) * 10_000n + BigInt(fraction.padEnd(4, "0").slice(0, 4));
-    const sellAmount =
-      (request.buyAmount * 10n ** BigInt(USDT_DECIMALS) * 10_000n) / (rate4 * 10n ** BigInt(request.buyTokenDecimals)) + 1n;
-    return {
-      provider: "demo",
-      executable: false,
-      sellToken: request.sellToken,
-      buyToken: request.buyToken,
-      sellAmount: sellAmount.toString(),
-      buyAmount: request.buyAmount.toString(),
-      minBuyAmount: request.buyAmount.toString(),
-      rate,
-      note: "Indicative demo rate, not a live market quote.",
-    };
-  },
-};
-
 async function fetchJson(url: string, headers: Record<string, string>) {
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(10_000), cache: "no-store" });
   const body = await response.json().catch(() => ({}));
@@ -128,15 +91,11 @@ async function fetchJson(url: string, headers: Record<string, string>) {
   return body;
 }
 
-export function pickProvider(preferDemo: boolean): FxProvider {
-  if (preferDemo) return demo;
-  const wanted = process.env.FX_PROVIDER;
-  const order = [textile, zeroX];
-  const named = order.find((provider) => provider.name === wanted);
-  if (named?.configured()) return named;
-  return order.find((provider) => provider.configured()) ?? demo;
+export function pickProvider(): FxProvider {
+  selectLiveFxProvider(process.env.FX_PROVIDER, zeroX.configured());
+  return zeroX;
 }
 
-export async function getFxQuote(request: FxRequest, preferDemo = false): Promise<FxQuote> {
-  return pickProvider(preferDemo).quote(request);
+export async function getFxQuote(request: FxRequest): Promise<FxQuote> {
+  return pickProvider().quote(request);
 }

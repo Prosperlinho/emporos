@@ -1,5 +1,5 @@
 // Price watch: the best (lowest) unit price for an item over time, across matching suppliers.
-// Pure functions, shared by the server API, sample mode and tests.
+// Pure functions, shared by the server API and tests.
 import { toKobo } from "./money.ts";
 
 export interface PricePoint {

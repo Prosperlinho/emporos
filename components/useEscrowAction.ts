@@ -13,7 +13,7 @@ export type BuyerAction = "confirmDelivery" | "dispute";
 
 /** Shop-side escrow actions, signed by whichever account locked the money. */
 export function useEscrowAction() {
-  const { mode, store, business } = useApp();
+  const { store, business } = useApp();
   const ownerSigner = useOwnerSigner();
   const publicClient = useCeloPublicClient();
 
@@ -27,9 +27,6 @@ export function useEscrowAction() {
           : {};
       const nextStatus = action === "confirmDelivery" ? "released" : "disputed";
 
-      if (mode === "demo" || order.simulated) {
-        return store.updateOrder(order.id, { ...done, escrow: { ...escrow, status: nextStatus } });
-      }
       if (!business || !publicClient) throw new Error("Not ready yet. Try again in a moment.");
 
       const buyer = escrow.buyer.toLowerCase();
@@ -54,13 +51,13 @@ export function useEscrowAction() {
         escrow: { ...escrow, status: nextStatus, ...(action === "confirmDelivery" ? { releaseTxHash: hash } : {}) },
       });
     },
-    [business, mode, ownerSigner, publicClient, store],
+    [business, ownerSigner, publicClient, store],
   );
 
   /** Bring the order in line with the contract (the supplier may have claimed or cancelled). */
   const sync = useCallback(
     async (order: Order): Promise<Order> => {
-      if (!order.escrow || order.simulated || mode === "demo" || !publicClient) return order;
+      if (!order.escrow || !publicClient) return order;
       const deal = await readDeal(publicClient, order.escrow.orderKey as Hex, order.escrow.contract as `0x${string}`).catch(() => null);
       if (!deal || deal.status === "none") return order;
       const status = deal.status === "locked" ? "locked" : deal.status;
@@ -70,7 +67,7 @@ export function useEscrowAction() {
         ...(status === "refunded" ? { status: "cancelled" as const, error: "The supplier cancelled and your money was refunded." } : {}),
       });
     },
-    [mode, publicClient, store],
+    [publicClient, store],
   );
 
   return { run, sync };

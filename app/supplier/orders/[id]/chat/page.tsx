@@ -8,7 +8,7 @@ import { useParams } from "next/navigation";
 
 export default function SupplierDeliveryChatPage() {
   const { id } = useParams<{ id: string }>();
-  const { ready, mode, user } = useApp();
+  const { ready, user } = useApp();
 
   return (
     <>
@@ -19,7 +19,7 @@ export default function SupplierDeliveryChatPage() {
       <main className="shell">
         {!ready ? (
           <p className="muted" style={{ marginTop: 24 }}>Loading…</p>
-        ) : mode === "live" && !user ? (
+        ) : !user ? (
           <section className="panel" style={{ marginTop: 24 }}>
             <p>Sign in to open this delivery conversation.</p>
             <Link className="btn primary block" href={`/login?next=${encodeURIComponent(`/supplier/orders/${id}/chat`)}`}>Sign in</Link>

@@ -19,10 +19,15 @@ function nextPath(): string {
   return next.startsWith("/") && !next.startsWith("//") ? next : "/app";
 }
 
-/** New shops: three short screens, then straight into the app. */
+function isSupplierSignup(): boolean {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("type") === "supplier";
+}
+
+/** Buyers set up their shop; suppliers create an account and supplier profile. */
 export default function StartPage() {
-  const { ready, configured, user, business, setMode, refreshUser, refreshBusiness, setBusiness } = useApp();
+  const { ready, configured, user, business, refreshUser, refreshBusiness, setBusiness } = useApp();
   const router = useRouter();
+  const supplierSignup = isSupplierSignup();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [name, setName] = useState("");
   const [area, setArea] = useState("");
@@ -32,8 +37,8 @@ export default function StartPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (ready && user && business) router.replace(nextPath());
-  }, [ready, user, business, router]);
+    if (ready && user && business && !supplierSignup) router.replace(nextPath());
+  }, [ready, user, business, router, supplierSignup]);
 
   const weekly = limit === "custom" ? custom.replace(/\D/g, "") : limit;
 
@@ -41,19 +46,33 @@ export default function StartPage() {
     setBusy(true);
     setError("");
     try {
-      if (!user) await createAccountWithPasskey(name);
-      setMode("live");
-      await refreshUser();
-      const saved = await (await import("@/lib/data/http-store.ts")).httpStore.saveBusiness({
-        name: name.trim(),
-        location: area.trim(),
-        defaultCurrency: "cNGN",
-        rulesSavedAt: new Date().toISOString(),
-        rules: { ...DEFAULT_RULES, maxPerOrder: weekly, periodCap: weekly, period: "weekly", requireApprovedSupplier: true },
-      });
-      setBusiness(saved);
-      void refreshBusiness();
-      router.replace(nextPath());
+      if (!user) await createAccountWithPasskey(name, supplierSignup ? "supplier" : "buyer");
+      const signedIn = user ?? await refreshUser();
+      if (!signedIn) throw new Error("Account creation finished, but sign-in could not be confirmed. Please sign in and continue.");
+      const { httpStore } = await import("@/lib/data/http-store.ts");
+      if (supplierSignup) {
+        const suppliers = await httpStore.listMySuppliers();
+        if (suppliers.length === 0) {
+          await httpStore.saveSupplier({
+            name: name.trim(),
+            location: area.trim(),
+            walletAddress: "",
+            currency: "cNGN",
+          });
+        }
+        router.replace(nextPath() === "/app" ? "/supplier" : nextPath());
+      } else {
+        const saved = await httpStore.saveBusiness({
+          name: name.trim(),
+          location: area.trim(),
+          defaultCurrency: "cNGN",
+          rulesSavedAt: new Date().toISOString(),
+          rules: { ...DEFAULT_RULES, maxPerOrder: weekly, periodCap: weekly, period: "weekly", requireApprovedSupplier: true },
+        });
+        setBusiness(saved);
+        void refreshBusiness();
+        router.replace(nextPath());
+      }
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -64,7 +83,7 @@ export default function StartPage() {
   if (ready && !configured) {
     return (
       <main className="shell start">
-        <p className="muted">Accounts aren&apos;t open yet. <Link href="/app?demo=1">Try it with sample data</Link>.</p>
+        <p className="muted">Accounts are temporarily unavailable. Please try again later.</p>
       </main>
     );
   }
@@ -72,14 +91,14 @@ export default function StartPage() {
   return (
     <main className="shell start">
       <Link className="brand" href="/" aria-label="Emporos home"><LogoMark size={28} /><span>emporos</span></Link>
-      <div className="timeline" aria-label={`Step ${step} of 3`}>
-        {[1, 2, 3].map((n) => <span key={n} className={step >= n ? "on" : ""} />)}
+      <div className="timeline" aria-label={`Step ${supplierSignup && step === 3 ? 2 : step} of ${supplierSignup ? 2 : 3}`}>
+        {(supplierSignup ? [1, 3] : [1, 2, 3]).map((n) => <span key={n} className={step >= n ? "on" : ""} />)}
       </div>
 
       {step === 1 && (
-        <form className="start-card" onSubmit={(e) => { e.preventDefault(); if (name.trim()) setStep(2); }}>
-          <h1>What&apos;s your shop called?</h1>
-          <label className="field"><span>Shop name</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Mama Tunde Provisions" maxLength={120} required /></label>
+        <form className="start-card" onSubmit={(e) => { e.preventDefault(); if (name.trim()) setStep(supplierSignup ? 3 : 2); }}>
+          <h1>{supplierSignup ? "What's your supplier business called?" : "What's your shop called?"}</h1>
+          <label className="field"><span>{supplierSignup ? "Supplier business name" : "Shop name"}</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={supplierSignup ? "Tunde Foods Wholesale" : "Mama Tunde Provisions"} maxLength={120} required /></label>
           <label className="field"><span>Where is it?</span><input value={area} onChange={(e) => setArea(e.target.value)} placeholder="Surulere, Lagos" maxLength={120} /></label>
           <button className="btn primary block" disabled={!name.trim()}>Continue</button>
         </form>
@@ -109,31 +128,35 @@ export default function StartPage() {
 
       {step === 3 && (
         <div className="start-card">
-          <h1>{user ? "Save your shop" : "Secure your account"}</h1>
+          <h1>{supplierSignup ? (user ? "Create supplier profile" : "Create supplier account") : user ? "Save your shop" : "Secure your account"}</h1>
           <p className="muted">
-            {user
+            {supplierSignup
+              ? user
+                ? "We'll add this supplier profile to your account."
+                : "Create your account with your phone's fingerprint or Face ID, then start listing products."
+              : user
               ? "You're signed in. We'll save your shop and take you in."
               : "No password. You'll sign in with your phone's fingerprint or Face ID."}
           </p>
           <dl className="kv">
-            <dt>Shop</dt><dd>{name}{area ? `, ${area}` : ""}</dd>
-            <dt>Weekly limit</dt><dd>{Number(weekly) > 0 ? formatNaira(weekly) : "—"}</dd>
+            <dt>{supplierSignup ? "Supplier" : "Shop"}</dt><dd>{name}{area ? `, ${area}` : ""}</dd>
+            {!supplierSignup && <><dt>Weekly limit</dt><dd>{Number(weekly) > 0 ? formatNaira(weekly) : "—"}</dd></>}
           </dl>
           {!user && !passkeysSupported() && (
             <div className="notice warn">This browser can&apos;t use fingerprint sign-in. Open Emporos in Chrome or Safari on your phone, or <Link href="/login">sign in another way</Link>.</div>
           )}
           {error && <div className="notice error">{error}</div>}
           <div className="row">
-            <button type="button" className="btn" onClick={() => setStep(2)} disabled={busy}>Back</button>
+            <button type="button" className="btn" onClick={() => setStep(supplierSignup ? 1 : 2)} disabled={busy}>Back</button>
             <button type="button" className="btn primary" style={{ flex: 1 }} disabled={busy || (!user && !passkeysSupported())} onClick={() => void finish()}>
-              {busy ? "One moment…" : user ? "Save and continue" : "Continue with fingerprint or Face ID"}
+              {busy ? "One moment…" : supplierSignup ? user ? "Create supplier profile" : "Create account with fingerprint or Face ID" : user ? "Save and continue" : "Continue with fingerprint or Face ID"}
             </button>
           </div>
         </div>
       )}
 
       <p className="small muted" style={{ textAlign: "center", marginTop: 18 }}>
-        Already have an account? <Link href="/login">Sign in</Link>
+        Already have an account? <Link href={supplierSignup ? "/login?next=/supplier" : "/login"}>Sign in</Link>
       </p>
     </main>
   );

@@ -28,7 +28,7 @@ export function GroupCard({
   onChange?: (g: GroupSummary) => void;
   tone?: "dark" | "light";
 }) {
-  const { store, business, mode, user } = useApp();
+  const { store, business, user } = useApp();
   const { pay, steps, running } = usePayOrder();
   const [group, setGroup] = useState(initial);
   const [qty, setQty] = useState(String(group.mine?.quantity ?? suggestedQuantity ?? ""));
@@ -45,7 +45,7 @@ export function GroupCard({
   const myQty = Number(qty) || 0;
   const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/g/${group.slug}` : `/g/${group.slug}`;
   const shareText = `Join our group order for ${clean(group.item)} on Emporos: ${formatNaira(group.bulkPrice)} per ${group.unit} instead of ${formatNaira(group.normalPrice)} when we buy ${group.target} together. `;
-  const signedIn = mode === "demo" || Boolean(user && business);
+  const signedIn = Boolean(user && business);
 
   async function run(task: () => Promise<void>) {
     setBusy(true);
@@ -79,7 +79,7 @@ export function GroupCard({
   const payShare = () =>
     run(async () => {
       if (!business || !group.mine) return;
-      if (mode === "live" && !setupComplete(business)) throw new Error("Finish setting up (top of the Buy page) to pay.");
+      if (!setupComplete(business)) throw new Error("Finish setting up (top of the Buy page) to pay.");
       const request: PurchaseRequest = {
         item: group.item,
         quantity: group.mine.quantity,
@@ -178,7 +178,7 @@ export function GroupCard({
       {group.status === "expired" && group.mine && (
         <p className="small muted" style={{ marginTop: 8 }}>The group didn&apos;t fill in time, so nothing was charged. Buy alone from the Buy page if you still need it.</p>
       )}
-      {(busy || running) && steps.some((s) => s.status !== "pending") && <div style={{ marginTop: 10 }}><StepList steps={steps} simulated={mode === "demo"} /></div>}
+      {(busy || running) && steps.some((s) => s.status !== "pending") && <div style={{ marginTop: 10 }}><StepList steps={steps} /></div>}
 
       <div className="row group-share">
         {group.mine && group.status === "open" && (

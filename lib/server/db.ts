@@ -14,8 +14,10 @@ const SCHEMA = [
      id uuid primary key default gen_random_uuid(),
      email text unique,
      wallet text unique,
+     account_type text not null default 'buyer' check (account_type in ('buyer', 'supplier')),
      created_at timestamptz not null default now()
    )`,
+  `alter table users add column if not exists account_type text not null default 'buyer'`,
   `create table if not exists businesses (
      id uuid primary key default gen_random_uuid(),
      owner_id uuid not null unique references users (id) on delete cascade,

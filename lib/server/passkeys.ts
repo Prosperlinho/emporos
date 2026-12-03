@@ -21,7 +21,7 @@ function relyingParty(request: Request) {
 const toBytes = (value: string) => new Uint8Array(Buffer.from(value, "base64url"));
 
 /** Options for creating a new passkey: a new account, or an extra device for the signed-in user. */
-export async function registrationOptions(request: Request, displayName: string) {
+export async function registrationOptions(request: Request, displayName: string, accountType: "buyer" | "supplier") {
   const { rpID } = relyingParty(request);
   const signedIn = await currentUser();
   const userHandle = randomBytes(16);
@@ -35,7 +35,7 @@ export async function registrationOptions(request: Request, displayName: string)
     attestationType: "none",
     authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
   });
-  await storePasskeyChallenge({ challenge: options.challenge, kind: "register", userHandle: userHandle.toString("base64url") });
+  await storePasskeyChallenge({ challenge: options.challenge, kind: "register", userHandle: userHandle.toString("base64url"), accountType });
   return { options, signedIn: Boolean(signedIn) };
 }
 
@@ -62,7 +62,10 @@ export async function finishRegistration(request: Request, response: unknown) {
   const existing = await currentUser();
   let userId = existing?.id;
   if (!userId) {
-    const [row] = await sql`insert into users default values returning id`;
+    const accountType = pending.accountType === "supplier" ? "supplier" : "buyer";
+    const [row] = await sql`
+      insert into users (account_type) values (${accountType})
+      returning id`;
     userId = row!.id as string;
   }
   await sql`

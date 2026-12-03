@@ -50,7 +50,7 @@ export default function OrdersPage() {
               </Link>
               {order.paymentTxHash && (
                 <div className="small">
-                  Tx: <TxLink hash={order.paymentTxHash} simulated={order.simulated} />
+                  Tx: <TxLink hash={order.paymentTxHash} />
                 </div>
               )}
             </li>

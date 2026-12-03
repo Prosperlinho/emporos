@@ -27,9 +27,8 @@ export function errorText(error: unknown): string {
   return first.length > 220 ? `${first.slice(0, 200)}…` : first || "Something went wrong. Try again.";
 }
 
-export function TxLink({ hash, simulated, label }: { hash?: string | undefined; simulated?: boolean | undefined; label?: string }) {
+export function TxLink({ hash, label }: { hash?: string | undefined; label?: string }) {
   if (!hash) return <span className="muted">—</span>;
-  if (simulated) return <span className="mono muted" title="Sample data; not on-chain">{shortAddress(hash)} (sample)</span>;
   return (
     <a className="mono" href={txUrl(hash)} target="_blank" rel="noreferrer">
       {label ?? shortAddress(hash)} ↗
@@ -69,7 +68,7 @@ export function OrderTimeline({ status }: { status: OrderStatus }) {
 
 const STEP_ICON: Record<PayStep["status"], string> = { pending: "", active: "…", done: "✓", skipped: "–", error: "!" };
 
-export function StepList({ steps, simulated }: { steps: PayStep[]; simulated?: boolean }) {
+export function StepList({ steps }: { steps: PayStep[] }) {
   return (
     <ol className="steps">
       {steps.filter((step) => step.status !== "skipped").map((step) => (
@@ -78,7 +77,7 @@ export function StepList({ steps, simulated }: { steps: PayStep[]; simulated?: b
           <div>
             <div>{step.label}</div>
             {step.detail && <div className="small muted">{step.detail}</div>}
-            {step.hash && <div className="small"><TxLink hash={step.hash} simulated={simulated} /></div>}
+            {step.hash && <div className="small"><TxLink hash={step.hash} /></div>}
           </div>
         </li>
       ))}

@@ -4,7 +4,7 @@ import { formatNaira, fromKobo, koboToTokenUnits, toKobo } from "./money.ts";
 import { parseNairaAmount, parseRequestText } from "./parse.ts";
 import { itemMatchScore, recommend } from "./ranking.ts";
 import { checkRules, periodStart } from "./rules.ts";
-import { DEMO_PRODUCTS, DEMO_SUPPLIERS, demoBusiness } from "./seed.ts";
+import { TEST_PRODUCTS, TEST_SUPPLIERS, testBusiness, testGroups } from "./test-fixtures.ts";
 import type { AgentPolicy, Order, PurchaseRequest } from "./types.ts";
 
 test("money round-trips exactly in kobo", () => {
@@ -49,21 +49,21 @@ test("item matching ignores units and plurals", () => {
 const rice: PurchaseRequest = { item: "rice (bags)", quantity: 50, maxBudget: "2000000", deliveryArea: "Lagos", deadlineDays: 5 };
 
 test("recommends the best eligible rice quote with reasons", () => {
-  const rec = recommend(rice, DEMO_PRODUCTS, DEMO_SUPPLIERS);
+  const rec = recommend(rice, TEST_PRODUCTS, TEST_SUPPLIERS);
   assert.ok(rec.best);
   // Okon is cheapest per unit but Ada wins on total once delivery is included and is faster.
-  assert.equal(rec.best.supplierId, "demo-sup-ada");
+  assert.equal(rec.best.supplierId, "test-sup-ada");
   assert.equal(rec.best.total, "1840000");
-  const sahel = rec.ranked.find((q) => q.supplierId === "demo-sup-sahel");
+  const sahel = rec.ranked.find((q) => q.supplierId === "test-sup-sahel");
   assert.equal(sahel?.eligible, false);
   assert.ok(sahel?.failures.some((f) => f.includes("deadline")));
-  const delta = rec.ranked.find((q) => q.supplierId === "demo-sup-delta");
+  const delta = rec.ranked.find((q) => q.supplierId === "test-sup-delta");
   assert.equal(delta?.eligible, false, "Delta has only 40 in stock");
   assert.ok(rec.reasons.some((r) => r.includes("under budget")));
 });
 
 test("no matches explains itself", () => {
-  const rec = recommend({ ...rice, item: "printer toner" }, DEMO_PRODUCTS, DEMO_SUPPLIERS);
+  const rec = recommend({ ...rice, item: "printer toner" }, TEST_PRODUCTS, TEST_SUPPLIERS);
   assert.equal(rec.best, null);
   assert.match(rec.reasons[0] ?? "", /No supplier/);
 });
@@ -74,22 +74,22 @@ const policy = (over: Partial<AgentPolicy> = {}): AgentPolicy => ({
   address: "0x9999999999999999999999999999999999999999",
   spendCap: "3000000",
   spent: "0",
-  allowlist: [DEMO_SUPPLIERS[0]!.walletAddress as `0x${string}`],
+  allowlist: [TEST_SUPPLIERS[0]!.walletAddress as `0x${string}`],
   createdAt: "2026-11-20T00:00:00Z",
   expiresAt: "2026-12-20T00:00:00Z",
   ...over,
 });
 
 test("within rules lets the agent auto-pay", () => {
-  const rec = recommend(rice, DEMO_PRODUCTS, DEMO_SUPPLIERS);
-  const result = checkRules({ quote: rec.best!, rules: demoBusiness().rules, orders: [], agent: policy(), now });
+  const rec = recommend(rice, TEST_PRODUCTS, TEST_SUPPLIERS);
+  const result = checkRules({ quote: rec.best!, rules: testBusiness().rules, orders: [], agent: policy(), now });
   assert.deepEqual(result.violations, []);
   assert.equal(result.withinRules, true);
 });
 
 test("rule violations require approval", () => {
-  const rec = recommend(rice, DEMO_PRODUCTS, DEMO_SUPPLIERS);
-  const rules = { ...demoBusiness().rules, maxPerOrder: "1000000" };
+  const rec = recommend(rice, TEST_PRODUCTS, TEST_SUPPLIERS);
+  const rules = { ...testBusiness().rules, maxPerOrder: "1000000" };
   const prior: Order = {
     id: "o1", businessId: "b", createdAt: now.toISOString(), paidAt: now.toISOString(), status: "paid", paidBy: "agent",
     request: rice, chosen: rec.best!, alternatives: [], reasons: [], ruleCheck: { withinRules: true, violations: [] }, amount: "4000000",
@@ -100,8 +100,8 @@ test("rule violations require approval", () => {
 });
 
 test("allowlist and cap on the agent key are enforced", () => {
-  const rec = recommend(rice, DEMO_PRODUCTS, DEMO_SUPPLIERS);
-  const result = checkRules({ quote: rec.best!, rules: demoBusiness().rules, orders: [], agent: policy({ allowlist: [], spent: "2500000" }), now });
+  const rec = recommend(rice, TEST_PRODUCTS, TEST_SUPPLIERS);
+  const result = checkRules({ quote: rec.best!, rules: testBusiness().rules, orders: [], agent: policy({ allowlist: [], spent: "2500000" }), now });
   assert.equal(result.violations.length, 2, result.violations.join(" | "));
 });
 
@@ -122,14 +122,14 @@ test("reputation: no history is neutral, disputes lower trust, confirmations rai
 
 test("a poor delivery record can flip a close ranking", () => {
   const close = rice; // Ada (₦1.84m, 2 days) narrowly beats Okon (₦1.83m, 4 days)
-  const base = recommend(close, DEMO_PRODUCTS, DEMO_SUPPLIERS);
+  const base = recommend(close, TEST_PRODUCTS, TEST_SUPPLIERS);
   const winner = base.best!;
   const runnerUp = base.ranked.find((q) => q.eligible && q.supplierId !== winner.supplierId)!;
   const tracks = {
     [winner.supplierWallet.toLowerCase()]: { completed: 4, confirmed: 0, disputed: 6, refunded: 6 },
     [runnerUp.supplierWallet.toLowerCase()]: { completed: 40, confirmed: 39, disputed: 0, refunded: 0 },
   };
-  const withRecords = recommend(close, DEMO_PRODUCTS, DEMO_SUPPLIERS, tracks);
+  const withRecords = recommend(close, TEST_PRODUCTS, TEST_SUPPLIERS, tracks);
   assert.equal(withRecords.best!.supplierId, runnerUp.supplierId);
   assert.ok(withRecords.reasons.some((r) => r.includes("Delivery record on Celo")));
 });
@@ -174,7 +174,6 @@ test("never run out: learns the reorder rhythm", () => {
 });
 
 import { groupSavings, groupShareQuote, groupSlug, groupStatus, suggestGroupStart } from "./groups.ts";
-import { demoGroups } from "./seed.ts";
 
 test("buy together: status, savings and each shop's share", () => {
   const now = Date.parse("2026-11-30T12:00:00Z");
@@ -185,7 +184,7 @@ test("buy together: status, savings and each shop's share", () => {
   assert.equal(groupStatus(false, 160, 200, earlier, now), "expired");
   assert.equal(groupStatus(true, 10, 200, earlier, now), "filled"); // filled before it closed
 
-  const [group] = demoGroups(now);
+  const [group] = testGroups(now);
   assert.equal(groupSavings(group!, 40), "100000"); // (36,500 - 34,000) x 40
   const share = groupShareQuote(group!, { ...rice, quantity: 40 });
   assert.equal(share.total, "1375000"); // 34,000 x 40 + 15,000 delivery
@@ -195,8 +194,8 @@ test("buy together: status, savings and each shop's share", () => {
 
 test("buy together: suggests starting a group only below the bulk minimum", () => {
   const match = (p: { name: string }) => itemMatchScore("rice", p.name) >= 0.5;
-  const small = suggestGroupStart({ ...rice, quantity: 40 }, DEMO_PRODUCTS, DEMO_SUPPLIERS, match);
-  assert.equal(small?.supplier.id, "demo-sup-ada");
+  const small = suggestGroupStart({ ...rice, quantity: 40 }, TEST_PRODUCTS, TEST_SUPPLIERS, match);
+  assert.equal(small?.supplier.id, "test-sup-ada");
   assert.equal(small?.savings, "100000");
-  assert.equal(suggestGroupStart({ ...rice, quantity: 250 }, DEMO_PRODUCTS, DEMO_SUPPLIERS, match), null);
+  assert.equal(suggestGroupStart({ ...rice, quantity: 250 }, TEST_PRODUCTS, TEST_SUPPLIERS, match), null);
 });

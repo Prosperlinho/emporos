@@ -9,7 +9,7 @@ import { errorText } from "@/components/ui.tsx";
 import { WithdrawPanel } from "@/components/WithdrawPanel.tsx";
 
 export default function AddMoneyPage() {
-  const { mode, business, store, setBusiness } = useApp();
+  const { business, store, setBusiness } = useApp();
   const address = business?.altanaWallet as `0x${string}` | undefined;
   const { data: balances, refetch } = useBalances(address);
   const [qr, setQr] = useState("");
@@ -47,15 +47,6 @@ export default function AddMoneyPage() {
 
   const naira = balances?.cngn != null ? Number(formatUnits(balances.cngn, balances.cngnDecimals ?? 6)) : null;
   const fees = balances ? Number(formatUnits(balances.usdt, 6)) : null;
-
-  if (mode === "demo") {
-    return (
-      <section className="page-head">
-        <h1>Money</h1>
-        <p>With sample data there&apos;s nothing to add. Your sample balance is already funded. <Link href="/app">Back to Buy</Link></p>
-      </section>
-    );
-  }
 
   return (
     <>

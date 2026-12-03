@@ -66,7 +66,7 @@ export default function DocsPage() {
               <li><b>Pay.</b> If the order is inside your weekly limit and the supplier is trusted, it pays on its own. If not, it asks you first.</li>
             </ol>
             <p>Every order gets a receipt that shows the supplier, the price, why it was chosen, the other quotes it looked at, and proof of payment.</p>
-            <p><Link href="/app?demo=1">Try it with sample data</Link>. No account or money needed.</p>
+            <p><Link href="/start">Create your shop account</Link> to start buying with Emporos.</p>
           </Section>
 
           <Section id="shops" title="For shop owners">
@@ -195,8 +195,8 @@ export default function DocsPage() {
             <p>Other apps and agents can use these public endpoints. All return JSON.</p>
 
             <h3>Rank supplier quotes</h3>
-            <p><code>POST /api/quotes</code> with a structured request. Add <code>?demo=1</code> to use the sample catalog.</p>
-            <Code>{`curl -X POST https://emporos-mu.vercel.app/api/quotes?demo=1 \\
+            <p><code>POST /api/quotes</code> with a structured request to compare suppliers listed on Emporos.</p>
+            <Code>{`curl -X POST https://emporos-mu.vercel.app/api/quotes \\
   -H "content-type: application/json" \\
   -d '{"item":"rice","quantity":50,"maxBudget":"2000000","deliveryArea":"Lagos","deadlineDays":5}'`}</Code>
             <p>Returns <code>best</code> (the recommended quote), <code>ranked</code> (every matching quote with <code>eligible</code>, <code>failures</code> and <code>score</code>) and <code>reasons</code>. Amounts are naira as decimal strings.</p>

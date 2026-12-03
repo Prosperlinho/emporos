@@ -7,7 +7,7 @@ import { useApp } from "@/components/AppContext.tsx";
 import { Balances } from "@/components/Balances.tsx";
 import { useCeloPublicClient, useOwnerSigner } from "@/components/hooks.ts";
 import { errorText, TxLink } from "@/components/ui.tsx";
-import { forgetLocalKey, hasLocalKey, localSessionKeyProvider, providerFor } from "@/lib/agent-wallet.ts";
+import { hasLocalKey, localSessionKeyProvider, providerFor } from "@/lib/agent-wallet.ts";
 import { hasAltanaSession } from "@/lib/altana.ts";
 import { addressUrl, IDENTITY_REGISTRY, shortAddress } from "@/lib/chain/config.ts";
 import { registerAgent } from "@/lib/erc8004.ts";
@@ -18,7 +18,7 @@ import type { Business, SpendingRules, Supplier } from "@/lib/types.ts";
 type Msg = { text: string; error?: boolean } | null;
 
 export default function SettingsPage() {
-  const { store, business, setBusiness, mode, user, signOut } = useApp();
+  const { store, business, setBusiness, user, signOut } = useApp();
   const { address: ownerAddress } = useAccount();
   const ownerSigner = useOwnerSigner();
   const publicClient = useCeloPublicClient();
@@ -28,7 +28,7 @@ export default function SettingsPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [agentForm, setAgentForm] = useState({ spendCap: "500000", days: "30", period: "week" as "day" | "week" });
   const [provider, setProvider] = useState<"altana" | "local-session-key">("altana");
-  const useAltana = mode === "live" && provider === "altana";
+  const useAltana = provider === "altana";
   const [manualAgentId, setManualAgentId] = useState("");
   const [listOnRegister, setListOnRegister] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -103,11 +103,9 @@ export default function SettingsPage() {
         say("agent", "Agent active. Its cap, allowed contract and expiry are now enforced on-chain.");
         return;
       }
-      const policy = mode === "demo"
-        ? { provider: "local-session-key" as const, address: `0x${"9".repeat(40)}` as `0x${string}`, spendCap: agentForm.spendCap, spent: "0", allowlist, createdAt: new Date().toISOString(), expiresAt }
-        : await localSessionKeyProvider.create(business.id, { spendCap: agentForm.spendCap, allowlist, expiresAt });
+      const policy = await localSessionKeyProvider.create(business.id, { spendCap: agentForm.spendCap, allowlist, expiresAt });
       setBusiness(await store.saveBusiness({ ...business, agent: policy }));
-      say("agent", mode === "demo" ? "Sample agent wallet created." : "Agent wallet created. Fund it with only what it may spend, plus a little CELO for fees.");
+      say("agent", "Agent wallet created. Fund it with only what it may spend, plus a little CELO for fees.");
     } catch (e) {
       say("agent", errorText(e), true);
     } finally {
@@ -143,17 +141,15 @@ export default function SettingsPage() {
     setBusy(true);
     try {
       let hashes: string[] = [];
-      if (mode === "live" && isAltana) {
+      if (isAltana) {
         say("agent", "Confirm with your passkey…");
         const { revokeAltanaSession } = await import("@/lib/altana.ts");
         const hash = await revokeAltanaSession(business.id, business.agent);
         if (hash) hashes = [hash];
-      } else if (mode === "live") {
+      } else {
         if (!ownerAddress || !publicClient) throw new Error("Connect your wallet first so funds can be returned to it.");
         say("agent", "Returning funds to your wallet…");
         hashes = await providerFor(business.agent).revoke(business.id, business.agent, ownerAddress, publicClient);
-      } else {
-        forgetLocalKey(business.id);
       }
       setBusiness(await store.saveBusiness({ ...business, agent: { ...business.agent, revokedAt: new Date().toISOString() } }));
       say("agent", hashes.length ? `Agent revoked. Returned funds in ${hashes.length} transaction(s).` : "Agent revoked.");
@@ -248,7 +244,6 @@ export default function SettingsPage() {
     if (!business) return;
     setBusy(true);
     try {
-      if (mode === "demo") throw new Error("ERC-8004 registration is a real mainnet transaction, so it's off with sample data. Enter an existing ID below instead.");
       if (business.altanaWallet && !ownerSigner) {
         say("identity", "Confirm with your fingerprint or Face ID…");
         const { registerAltanaAgentId } = await import("@/lib/altana.ts");
@@ -304,7 +299,7 @@ export default function SettingsPage() {
           <button className="btn primary block" disabled={busy}>Save profile</button>
         </form>
         <Note k="profile" />
-        {ownerAddress && mode === "live" && (
+        {ownerAddress && (
           <div style={{ marginTop: 14 }}>
             <h3 className="small muted" style={{ marginBottom: 6 }}>Your wallet on Celo</h3>
             <Balances address={ownerAddress} />
@@ -345,34 +340,30 @@ export default function SettingsPage() {
           <>
             <dl className="kv" style={{ marginTop: 10 }}>
               <dt>Account</dt>
-              <dd className="mono">{mode === "demo" ? `${shortAddress(agent.address)} (sample)` : <a href={addressUrl(agent.address)} target="_blank" rel="noreferrer">{shortAddress(agent.address)} ↗</a>}</dd>
+              <dd className="mono"><a href={addressUrl(agent.address)} target="_blank" rel="noreferrer">{shortAddress(agent.address)} ↗</a></dd>
               <dt>Protection</dt><dd>{agent.provider === "altana" ? "Limits locked on Celo" : "Limits checked by Emporos"}</dd>
               <dt>Spent</dt><dd>{formatNaira(agent.spent)} of {formatNaira(agent.spendCap)} used</dd>
               <dt>Can pay</dt><dd>{agent.allowlist.length} trusted supplier(s)</dd>
               <dt>Renew by</dt><dd>{new Date(agent.expiresAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}</dd>
             </dl>
-            {mode === "live" && (
+            <h3 className="small muted" style={{ margin: "14px 0 6px" }}>Agent balances</h3>
+            <Balances address={agent.address} />
+            {agent.provider === "altana" ? (
               <>
-                <h3 className="small muted" style={{ margin: "14px 0 6px" }}>Agent balances</h3>
-                <Balances address={agent.address} />
-                {agent.provider === "altana" ? (
-                  <>
-                    <p className="small muted" style={{ marginTop: 8 }}>
-                      Limits on-chain: cNGN transfers only, up to {formatNaira(agent.spendCap)} per {agent.period ?? "period"}. Fund it with cNGN, plus a little USD₮ for fees.
-                    </p>
-                    {!altanaReady && <div className="notice warn">This device doesn&apos;t hold the agent&apos;s session key. Revoke and activate it again here.</div>}
-                  </>
-                ) : (
-                  <>
-                    <p className="small muted" style={{ marginTop: 8 }}>
-                      Fund it with cNGN (or USD₮ to swap) plus about 0.05 CELO for fees. Its balance is a hard ceiling.
-                    </p>
-                    {!hasLocalKey(business!.id) && <div className="notice warn">This device doesn&apos;t hold the agent key. Revoke and recreate it here.</div>}
-                  </>
-                )}
+                <p className="small muted" style={{ marginTop: 8 }}>
+                  Limits on-chain: cNGN transfers only, up to {formatNaira(agent.spendCap)} per {agent.period ?? "period"}. Fund it with cNGN, plus a little USD₮ for fees.
+                </p>
+                {!altanaReady && <div className="notice warn">This device doesn&apos;t hold the agent&apos;s session key. Revoke and activate it again here.</div>}
+              </>
+            ) : (
+              <>
+                <p className="small muted" style={{ marginTop: 8 }}>
+                  Fund it with cNGN (or USD₮ to swap) plus about 0.05 CELO for fees. Its balance is a hard ceiling.
+                </p>
+                {!hasLocalKey(business!.id) && <div className="notice warn">This device doesn&apos;t hold the agent key. Revoke and recreate it here.</div>}
               </>
             )}
-            {mode === "live" && agent.provider === "local-session-key" && (
+            {agent.provider === "local-session-key" && (
               <button className="btn block" style={{ marginTop: 12 }} disabled={busy} onClick={() => void withdrawAgent()}>
                 Move money back to my wallet
               </button>
@@ -380,13 +371,13 @@ export default function SettingsPage() {
             <button className="btn danger block" style={{ marginTop: 12 }} disabled={busy} onClick={() => void revokeAgent()}>Turn off auto-pay</button>
 
           </>
-        ) : mode === "live" && !business?.altanaWallet ? (
+        ) : !business?.altanaWallet ? (
           <>
             <p className="sub">First, create your Emporos balance. This is where your shop&apos;s money for supplies lives. It&apos;s protected by your fingerprint or Face ID.</p>
             <button className="btn primary block" disabled={busy || !business} onClick={() => void createAltanaWallet()}>Create my Emporos balance</button>
             <button className="link-btn small" style={{ marginTop: 8 }} disabled={busy || !business} onClick={() => void recoverAltanaWallet()}>I already have one</button>
           </>
-        ) : mode === "live" ? (
+        ) : (
           <>
             <p className="sub">
               Let Emporos pay your trusted suppliers on its own, up to {formatNaira(business!.rules.periodCap)} a {business!.rules.period === "daily" ? "day" : "week"}. Anything more, it asks you first.
@@ -398,21 +389,19 @@ export default function SettingsPage() {
             <button className="btn primary block" disabled={busy} onClick={() => void turnOnAutoPay()}>Turn on auto-pay</button>
             <p className="small muted" style={{ marginTop: 8 }}>You&apos;ll confirm twice with your fingerprint: once to lock in the limit, once to get your shop&apos;s public agent ID.</p>
           </>
-        ) : null}
+        )}
         {!(agent && !agent.revokedAt) && (
           <details className="tech">
-            <summary>{mode === "live" ? "Advanced options" : "Set up sample auto-pay"}</summary>
+            <summary>Advanced options</summary>
             <div style={{ marginTop: 12 }}>
             <div className="stack">
-              {mode === "live" && (
-                <label className="field">
-                  <span>Provider</span>
-                  <select value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}>
-                    <option value="altana">Altana: limits enforced on-chain (recommended)</option>
-                    <option value="local-session-key">Session key in this browser</option>
-                  </select>
-                </label>
-              )}
+              <label className="field">
+                <span>Provider</span>
+                <select value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}>
+                  <option value="altana">Altana: limits enforced on-chain (recommended)</option>
+                  <option value="local-session-key">Session key in this browser</option>
+                </select>
+              </label>
 
               {useAltana && !business?.altanaWallet ? (
                 <>
@@ -467,31 +456,27 @@ export default function SettingsPage() {
               <dt>Registry</dt><dd className="mono"><a href={addressUrl(IDENTITY_REGISTRY)} target="_blank" rel="noreferrer">{shortAddress(IDENTITY_REGISTRY)} ↗</a></dd>
               {business.agentRegistrationTx && <><dt>Registration</dt><dd><TxLink hash={business.agentRegistrationTx} /></dd></>}
             </dl>
-            {mode === "live" && (
-              <label className="check" style={{ marginTop: 10 }}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(business.listed)}
-                  disabled={busy}
-                  onChange={(e) => void save({ ...business, listed: e.target.checked }, "identity", e.target.checked ? "Listed in the agent directory." : "Removed from the agent directory.")}
-                />
-                Show my shop in the <a href="/agents" target="_blank" rel="noreferrer">public agent directory</a>
-              </label>
-            )}
+            <label className="check" style={{ marginTop: 10 }}>
+              <input
+                type="checkbox"
+                checked={Boolean(business.listed)}
+                disabled={busy}
+                onChange={(e) => void save({ ...business, listed: e.target.checked }, "identity", e.target.checked ? "Listed in the agent directory." : "Removed from the agent directory.")}
+              />
+              Show my shop in the <a href="/agents" target="_blank" rel="noreferrer">public agent directory</a>
+            </label>
           </>
         ) : (
           <>
             <p className="sub">A public ID for your shop&apos;s agent, so suppliers can check it&apos;s really you. Registered on Celo (ERC-8004).</p>
-            {mode === "live" && (
-              <label className="check">
-                <input type="checkbox" checked={listOnRegister} onChange={(e) => setListOnRegister(e.target.checked)} />
-                Also show my shop name and city in the public agent directory
-              </label>
-            )}
+            <label className="check">
+              <input type="checkbox" checked={listOnRegister} onChange={(e) => setListOnRegister(e.target.checked)} />
+              Also show my shop name and city in the public agent directory
+            </label>
             <button className="btn primary block" disabled={busy || !business} onClick={() => void register()}>Get my agent ID</button>
             <div className="row" style={{ marginTop: 10 }}>
               <input placeholder="Already registered? Agent ID" inputMode="numeric" value={manualAgentId} onChange={(e) => setManualAgentId(e.target.value.replace(/\D/g, ""))} style={{ flex: 1 }} />
-              <button className="btn" disabled={!manualAgentId || !business} onClick={() => void save({ ...business!, agentId: manualAgentId, listed: mode === "live" && listOnRegister }, "identity", `Saved agent #${manualAgentId}.`)}>Save</button>
+              <button className="btn" disabled={!manualAgentId || !business} onClick={() => void save({ ...business!, agentId: manualAgentId, listed: listOnRegister }, "identity", `Saved agent #${manualAgentId}.`)}>Save</button>
             </div>
           </>
         )}

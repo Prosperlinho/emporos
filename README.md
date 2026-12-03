@@ -2,9 +2,9 @@
 
 **Tell it what your shop needs. It buys from the best supplier and pays in naira (cNGN) on Celo, within the limit you set.**
 
-🔗 **Live:** https://emporos-mu.vercel.app · **Try it without a wallet:** https://emporos-mu.vercel.app/app?demo=1 · **Agent directory:** https://emporos-mu.vercel.app/agents
+🔗 **Live:** https://emporos-mu.vercel.app · **Agent directory:** https://emporos-mu.vercel.app/agents
 
-The sample demo uses fictional suppliers and simulated payments in your browser; it needs no wallet or funds. Testnet and sandbox modes have been removed. Live transactions use Celo mainnet. The legacy CLI's optional paid research is mainnet-only, capped at 0.01 USDC, and blocked unless `ALLOW_UNTAGGED_X402=1` is deliberately set; it also requires a separate typed confirmation.
+Emporos uses live supplier listings and Celo mainnet. A shop account and connected database are required; payments are real. The legacy CLI's optional paid research is mainnet-only, capped at 0.01 USDC, and blocked unless `ALLOW_UNTAGGED_X402=1` is deliberately set; it also requires a separate typed confirmation.
 
 Small shops in Nigeria restock by phoning suppliers, comparing prices in their heads and paying in cash or by transfer. Emporos is a restocking agent that does that work: the owner types or **speaks** a request the way they'd tell a supplier, and the agent finds the best quote, explains why, and pays the supplier in cNGN. It pays on its own within a weekly limit the owner sets; anything over that waits for the owner's fingerprint.
 
@@ -21,23 +21,16 @@ Small shops in Nigeria restock by phoning suppliers, comparing prices in their h
 
 ---
 
-## Try it in 2 minutes (no wallet, no funds)
+## Get started
 
-1. Open **https://emporos-mu.vercel.app** and click **Try with sample data**.
-2. Tap the example **"50 bags of rice, under ₦2m, Lagos, 5 days"** (or type your own, e.g. *"abeg send 30 jerrycan groundnut oil to Abuja, 1.5m max, next week"*).
-3. Watch the agent:
-   - **understand** the request (AI parsing into item, quantity, budget, area, deadline),
-   - **compare** four suppliers on price, delivery time and stock, ruling out ones that miss the deadline or lack stock,
-   - **explain** its pick in plain language,
-   - **pay automatically** because the order is inside the weekly limit and the supplier is trusted (a 5-second countdown you can stop).
-4. Open the receipt: the money is **locked until delivery**. Tap **Goods arrived: release** to pay the supplier, or **Report a problem**. Quotes show each supplier's delivery record ("41 deliveries · 98% confirmed").
-5. While the order is being delivered, open **Message supplier** on the receipt; suppliers can reply from **Incoming payments** in their supplier portal.
-6. Ask for **"40 bags of rice, under ₦2m, Lagos, 5 days"** and join the sample **group order** under "Or buy together": your 40 fills it (200/200), then **Pay my share** at the bulk price. Or open the invite page: https://emporos-mu.vercel.app/g/rice-lagos-sample
-7. Tap **🎙 Speak your order** and say an order in Pidgin or English.
-8. On the Buy page, see **Restock soon** (rice every ~9 days) and the **price trend** tile under a recommendation; set a price alert.
-9. Try one over the limit (e.g. *"100 bags of rice, under ₦5m, Lagos, 5 days"*) to see the **approval** path.
+1. Open **https://emporos-mu.vercel.app** and create a buyer account with a passkey, or sign in.
+2. Set your business location, spending limits, and trusted suppliers.
+3. Add a supplier listing or choose from the live supplier catalog.
+4. Describe the item, quantity, budget, delivery area, and deadline. Emporos compares available suppliers and explains its recommendation.
+5. Review and approve the purchase, or enable auto-pay within your limits. Payments use cNGN on Celo mainnet.
+6. Track delivery from the order receipt. The buyer and supplier can message while an order is in delivery.
 
-Sample mode uses fictional suppliers and simulated payments. The live site does the same with real suppliers and real cNGN on Celo mainnet.
+Suppliers can open **Sell to shops** at `/supplier` and choose **Create an account**. Supplier signup creates a supplier profile without requiring a buyer shop.
 
 ---
 
@@ -98,7 +91,7 @@ Tap **Speak your order** and say it in **Nigerian Pidgin, Yoruba, Hausa, Igbo or
 | **ERC-8004 Identity Registry** | `lib/erc8004.ts`, `lib/altana.ts`, `app/api/agent-registration` | Each shop's agent gets a public on-chain ID; its document is served by Emporos and self-updates with the ID |
 | **ERC-8021 attribution** (`@celo/attribution-tags`, Altana `appCode`) | `lib/chain/tx.ts`, `lib/altana.ts` | Tags every Emporos transaction |
 | **Altana agent wallets** (SDK 1.2) | `lib/altana.ts` | The shop's "Emporos balance": a passkey-secured smart wallet. Auto-pay is a session key whose limits are **enforced on-chain**: it may only call `cNGN.transfer`, up to the weekly cap, until expiry. Revocable in one transaction |
-| **FX** | `lib/fx/server.ts` | USD₮→cNGN via the 0x Swap API on Celo. A Textile FX adapter is stubbed behind the same interface |
+| **FX** | `lib/fx/server.ts` | USD₮→cNGN via the 0x Swap API on Celo; requires `ZEROX_API_KEY` |
 | **LLM** (any OpenAI-compatible API; we run Gemini Flash-Lite) | `lib/llm.ts` | Turns plain language (incl. Nigerian English, "two dozen", "1.5m", "next week") into fields. Schema-validated, never authorizes payment, falls back to a rule-based parser |
 
 ---
@@ -117,22 +110,21 @@ Tap **Speak your order** and say it in **Nigerian Pidgin, Yoruba, Hausa, Igbo or
 - **Sign up with fingerprint or Face ID** (WebAuthn passkeys). No password, no seed phrase, no browser wallet. Crypto-wallet sign-in (SIWE) and email codes are available under "Other ways".
 - **Three-screen start:** shop name and area, weekly limit (₦100k / ₦500k / ₦1m / other), secure account.
 - **Plain language:** "Emporos balance", "weekly limit", "trusted suppliers", "proof of payment". Chain details live under "Technical details".
-- **Suppliers** list products, prices, stock and delivery days at `/supplier`, and can create a fingerprint-protected payout account instead of pasting a wallet address.
+- **Suppliers** create their own account and profile at `/supplier`, list products, prices, stock and delivery days, and can create a fingerprint-protected payout account instead of pasting a wallet address.
 - Mobile-first; motion respects `prefers-reduced-motion`.
 
 ---
 
 ## Honest limitations
 
-- **Topping up needs cNGN.** Shops must get cNGN (plus ~$1 of USD₮ for fees) onto Celo themselves. A bank-transfer on-ramp partner is the main missing piece.
+- **Topping up needs a configured route.** Shops can top up cNGN directly; USD₮→cNGN swaps require `ZEROX_API_KEY` in the server environment and available cNGN liquidity. A bank-transfer on-ramp partner is the main missing piece.
 - **Altana on mainnet is new.** The SDK was released days before submission; we follow its documented API, but the auto-pay grant had not yet completed end-to-end on mainnet at the time of writing. The browser session-key wallet is a working fallback (limits enforced by Emporos, balance is the hard ceiling).
 - **Supplier recipients are checked by Emporos**, not on-chain: Altana restricts the contract and function (`cNGN.transfer`) and the amount, not the recipient.
-- **Textile FX** is an interface stub (no public API docs at build time); 0x is used for swaps.
 - Two passkey prompts exist (sign-in and the Altana balance) because they are separate systems.
 - **Escrow disputes are settled by one arbiter** (the deployer's wallet) for now. A multi-party or reputation-weighted resolution is future work.
 - **Group pledges are not binding.** A member can fail to pay when a group fills; the supplier then delivers to those who paid.
 - **Voice orders take ~10–15 s** (Gemini transcribes and translates the audio), and were tested with synthetic voices; real accents in noisy shops need field testing.
-- **Price history starts when suppliers list.** Trends on the live site fill in over time; sample mode shows 40 days.
+- **Price history starts when suppliers list.** Trends fill in as live supplier data accumulates.
 
 ---
 
@@ -140,7 +132,7 @@ Tap **Speak your order** and say it in **Nigerian Pidgin, Yoruba, Hausa, Igbo or
 
 ```powershell
 npm install
-Copy-Item .env.example .env.local   # everything is optional for sample mode
+Copy-Item .env.example .env.local   # configure live services before using the app
 npm run dev                         # http://localhost:3000
 npm test                            # parser, money, ranking and rules tests
 ```

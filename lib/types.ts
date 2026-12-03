@@ -182,7 +182,6 @@ export interface Order {
   payer?: string;
   fx?: FxRecord;
   paymentTxHash?: string;
-  simulated?: boolean;
   error?: string;
   paidAt?: string;
   deliveredAt?: string;

@@ -23,7 +23,7 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export default function LoginPage() {
-  const { user, ready, configured, emailLogin, setMode, refreshUser } = useApp();
+  const { user, ready, configured, emailLogin, refreshUser } = useApp();
   const { address, chainId, isConnected } = useAccount();
   const { signMessageAsync } = useSignMessage();
   const router = useRouter();
@@ -32,14 +32,14 @@ export default function LoginPage() {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const next = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("next") ?? "/app" : "/app";
+  const requestedNext = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("next") : null;
+  const next = requestedNext ?? (user?.accountType === "supplier" ? "/supplier" : "/app");
 
   useEffect(() => {
     if (ready && user) {
-      setMode("live");
       router.replace(next.startsWith("/") && !next.startsWith("//") ? next : "/app");
     }
-  }, [ready, user, router, next, setMode]);
+  }, [ready, user, router, next]);
 
   async function run(task: () => Promise<void>) {
     setBusy(true);
@@ -104,15 +104,15 @@ export default function LoginPage() {
           <p className="muted">Loading…</p>
         ) : !configured ? (
           <>
-            <p className="muted">Accounts aren&apos;t enabled yet. Try it with sample data.</p>
-            <Link className="btn primary block" href="/app?demo=1">Try with sample data</Link>
+            <p className="muted">Shop accounts are temporarily unavailable. Please try again later.</p>
           </>
         ) : (
           <div className="stack">
             <button className="btn primary block" type="button" disabled={busy} onClick={() => void fingerprintLogin()}>
               {busy ? "One moment…" : "Sign in with fingerprint or Face ID"}
             </button>
-            <Link className="btn block" href="/start">New here? Create your shop account</Link>
+            <Link className="btn block" href="/start">Create a buyer account</Link>
+            <Link className="btn block" href="/start?type=supplier">Create a supplier account</Link>
 
             <details className="more-ways">
               <summary>Other ways to sign in</summary>
@@ -155,7 +155,7 @@ export default function LoginPage() {
         {error && <div className="notice error" style={{ marginTop: 12 }}>{error}</div>}
       </section>
       <p className="small muted" style={{ textAlign: "center" }}>
-        <Link href="/app?demo=1">Try with sample data</Link> · <Link href="/supplier">Suppliers</Link>
+        <Link href="/">Home</Link> · <Link href="/supplier">Suppliers</Link>
       </p>
     </main>
   );

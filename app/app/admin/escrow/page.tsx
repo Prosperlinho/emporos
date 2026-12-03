@@ -19,7 +19,7 @@ interface Live {
 
 /** Admin-only: deploy the pay-on-delivery escrow from the connected wallet, and inspect the live one. */
 export default function EscrowAdminPage() {
-  const { user, mode } = useApp();
+  const { user } = useApp();
   const signer = useOwnerSigner();
   const publicClient = useCeloPublicClient();
   const [arbiter, setArbiter] = useState("");
@@ -63,7 +63,7 @@ export default function EscrowAdminPage() {
     }
   }
 
-  if (mode !== "live" || !user?.isAdmin) {
+  if (!user?.isAdmin) {
     return (
       <section className="page-head">
         <h1>Admin</h1>

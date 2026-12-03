@@ -38,6 +38,12 @@ function requireCngn() {
 
 function friendly(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
+  const missingKeyStore = /Picked passkey resolves to wallet (0x[0-9a-f]{40}), but that wallet has no keys registered in KeyStore yet/i.exec(message);
+  if (missingKeyStore) {
+    return new Error(
+      `Altana found wallet ${missingKeyStore[1]} from your passkey, but its KeyStore has no registered keys. This is an Altana wallet setup issue, not an ERC-8004 Agent ID problem. If this happened on the first auto-pay prompt, no session was activated; if auto-pay was already confirmed, the session may be active but Agent ID registration failed. Don't create or fund another wallet until Altana confirms the existing wallet is recoverable. Contact Altana support to restore/register its keys, then retry.`,
+    );
+  }
   if (/NotAllowed|abort|cancel/i.test(message)) return new Error("Cancelled. Tap the button to try again.");
   if (/fee|insufficient|short by|not enough|balance/i.test(message)) {
     return new Error("Not enough fee credit or balance. Add about $1 of USD₮ (and the naira you want to spend) on the Money page, then try again.");

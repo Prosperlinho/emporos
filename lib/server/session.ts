@@ -77,6 +77,8 @@ export interface PasskeyChallenge {
   kind: "register" | "login";
   /** Registration only: the WebAuthn user handle (base64url) for the new account. */
   userHandle?: string;
+  /** Registration only; existing signed-in accounts keep their current type. */
+  accountType?: "buyer" | "supplier";
 }
 
 /** Bind a WebAuthn challenge to this browser for 5 minutes. */
@@ -96,6 +98,7 @@ export interface SessionUser {
   id: string;
   email?: string;
   wallet?: string;
+  accountType: "buyer" | "supplier";
   isAdmin: boolean;
 }
 
@@ -108,14 +111,15 @@ export async function currentUser(): Promise<SessionUser | null> {
   const session = unsign<{ uid: string }>((await cookies()).get(SESSION_COOKIE)?.value);
   if (!session) return null;
   const sql = await db();
-  const [row] = await sql`select id, email, wallet from users where id = ${session.uid}`;
+  const [row] = await sql`select id, email, wallet, account_type from users where id = ${session.uid}`;
   if (!row) return null;
   const email = (row.email as string | null) ?? undefined;
   const wallet = (row.wallet as string | null) ?? undefined;
   const isAdmin =
     (wallet !== undefined && listEnv("ADMIN_WALLETS").includes(wallet.toLowerCase())) ||
     (email !== undefined && listEnv("ADMIN_EMAILS").includes(email.toLowerCase()));
-  return { id: row.id as string, ...(email ? { email } : {}), ...(wallet ? { wallet } : {}), isAdmin };
+  const accountType = row.account_type === "supplier" ? "supplier" : "buyer";
+  return { id: row.id as string, ...(email ? { email } : {}), ...(wallet ? { wallet } : {}), accountType, isAdmin };
 }
 
 export async function requireUser(): Promise<SessionUser> {
