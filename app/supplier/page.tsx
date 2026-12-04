@@ -49,7 +49,7 @@ export default function SupplierPortal() {
     setMsg({ text: "Follow your phone's fingerprint or Face ID prompt…" });
     try {
       const { setUpAltanaWallet } = await import("@/lib/altana.ts");
-      const walletAddress = await setUpAltanaWallet();
+      const walletAddress = await setUpAltanaWallet("Emporos supplier payout");
       setProfile((p) => ({ ...p, walletAddress }));
       setMsg({ text: "Payout account created. Save your profile to keep it." });
     } catch (e) {

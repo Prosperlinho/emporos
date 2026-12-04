@@ -10,6 +10,7 @@ export interface SessionUser {
   email?: string;
   wallet?: string;
   accountType: "buyer" | "supplier";
+  authMethod: "passkey" | "wallet" | "email";
   isAdmin: boolean;
 }
 

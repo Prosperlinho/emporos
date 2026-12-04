@@ -10,6 +10,7 @@
 //
 // The SDK is loaded on demand so it never weighs on pages that don't use it.
 import { encodeFunctionData, erc20Abi, getAddress, type Hex } from "viem";
+import type { PasskeyCredential } from "@altananetwork/sdk";
 import { ATTRIBUTION_CODE, CNGN_ADDRESS, USDT_ADDRESS } from "./chain/config.ts";
 import { PaymentError } from "./chain/tx.ts";
 import { encodeEscrow, ESCROW_ADDRESS, openCalls } from "./escrow/index.ts";
@@ -19,6 +20,7 @@ import type { AgentPolicy } from "./types.ts";
 const CNGN_DECIMALS = 6; // verified on-chain for 0xF6829D…271a4f
 const sessionKeyName = (businessId: string) => `emporos.altana.sessionKey.${businessId}`;
 const sessionName = (businessId: string) => `emporos.altana.session.${businessId}`;
+const credentialName = (walletAddress: string) => `emporos.altana.passkey.${walletAddress.toLowerCase()}`;
 
 type Sdk = typeof import("@altananetwork/sdk");
 let sdkPromise: Promise<Sdk> | null = null;
@@ -41,7 +43,7 @@ function friendly(error: unknown): Error {
   const missingKeyStore = /Picked passkey resolves to wallet (0x[0-9a-f]{40}), but that wallet has no keys registered in KeyStore yet/i.exec(message);
   if (missingKeyStore) {
     return new Error(
-      `Altana found wallet ${missingKeyStore[1]} from your passkey, but its KeyStore has no registered keys. This is an Altana wallet setup issue, not an ERC-8004 Agent ID problem. If this happened on the first auto-pay prompt, no session was activated; if auto-pay was already confirmed, the session may be active but Agent ID registration failed. Don't create or fund another wallet until Altana confirms the existing wallet is recoverable. Contact Altana support to restore/register its keys, then retry.`,
+      `Altana found wallet ${missingKeyStore[1]}, but its KeyStore has no registered admin key. This happens when a passkey wallet has never completed its first transaction. Emporos can recover wallets created after the recovery update; this older wallet has no saved recovery record here. Your funds remain at that address. Do not create another wallet or send funds elsewhere; contact Altana support and share the wallet address to ask about recovery.`,
     );
   }
   if (/NotAllowed|abort|cancel/i.test(message)) return new Error("Cancelled. Tap the button to try again.");
@@ -57,15 +59,67 @@ function friendly(error: unknown): Error {
   return new Error(message.slice(0, 300));
 }
 
-/** Step 1: create (or recover) the owner's passkey-secured Altana wallet. Returns its address to fund. */
-export async function setUpAltanaWallet(existing?: string): Promise<`0x${string}`> {
+function saveCredential(walletAddress: string, credential: PasskeyCredential): void {
   try {
+    localStorage.setItem(credentialName(walletAddress), JSON.stringify(credential));
+  } catch {
+    throw new Error(`Wallet ${walletAddress} was created, but Emporos couldn't save its recovery details on this device. It is not funded. Do not send money to it or create another wallet; keep this passkey and contact Altana support for guidance.`);
+  }
+}
+
+function checkCredentialStorage(): void {
+  const key = credentialName("storage-check");
+  try {
+    localStorage.setItem(key, "ok");
+    localStorage.removeItem(key);
+  } catch {
+    throw new Error("This browser can't save wallet recovery details. Enable browser storage before creating or funding an Emporos balance.");
+  }
+}
+
+function storedCredential(walletAddress: string): PasskeyCredential | null {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(credentialName(walletAddress)) ?? "null");
+    if (
+      typeof value === "object" &&
+      value !== null &&
+      "kind" in value &&
+      value.kind === "webauthn" &&
+      "id" in value &&
+      typeof value.id === "string" &&
+      value.id.length > 0 &&
+      value.id.length <= 1024 &&
+      "publicKey" in value &&
+      typeof value.publicKey === "string" &&
+      /^0x[0-9a-f]{128}$/i.test(value.publicKey) &&
+      (!("rpId" in value) || typeof value.rpId === "string")
+    ) {
+      return value as PasskeyCredential;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** Create a passkey wallet and persist its public recovery handle before it is funded. */
+export async function setUpAltanaWallet(name = "Emporos balance"): Promise<`0x${string}`> {
+  try {
+    checkCredentialStorage();
     const c = await client();
-    const wallet = existing ? await c.recoverFromPasskey() : await c.createPasskeyWallet({ name: "Emporos balance" });
-    return getAddress(wallet.address);
+    const wallet = await c.createPasskeyWallet({ name, rpId: window.location.hostname });
+    const address = getAddress(wallet.address);
+    saveCredential(address, wallet.signer.credential);
+    return address;
   } catch (error) {
     throw friendly(error);
   }
+}
+
+/** Recover an existing wallet, including an unactivated wallet created on this device by Emporos. */
+export async function recoverAltanaWallet(walletAddress?: string): Promise<`0x${string}`> {
+  const { admin } = await unlockAdmin(walletAddress);
+  return getAddress(admin.address);
 }
 
 /**
@@ -80,11 +134,7 @@ export async function grantAltanaSession(
   const cngn = requireCngn();
   try {
     const s = await sdk();
-    const c = await client();
-    const admin = await c.recoverFromPasskey();
-    if (admin.address.toLowerCase() !== walletAddress.toLowerCase()) {
-      throw new Error("This passkey belongs to a different Altana wallet.");
-    }
+    const { c, admin } = await unlockAdmin(walletAddress);
     const sessionSigner = s.createPrivateKeySigner();
     const expiry = Math.floor(new Date(limits.expiresAt).getTime() / 1000);
     const result = await c.grantSession({
@@ -166,8 +216,7 @@ export async function payWithAltana(businessId: string, recipient: string, amoun
 /** Revoke the session on-chain (passkey prompt). Funds stay in the owner's Altana wallet. */
 export async function revokeAltanaSession(businessId: string, policy: AgentPolicy): Promise<Hex | undefined> {
   try {
-    const c = await client();
-    const admin = await c.recoverFromPasskey();
+    const { c, admin } = await unlockAdmin(policy.address);
     if (!policy.sessionPublicKey) throw new Error("No session on record to revoke.");
     const result = await c.revokeSession({ wallet: admin, signer: admin.signer, session: policy.sessionPublicKey as Hex, feeToken: USDT_ADDRESS });
     localStorage.removeItem(sessionKeyName(businessId));
@@ -180,13 +229,41 @@ export async function revokeAltanaSession(businessId: string, policy: AgentPolic
 
 
 /** The owner's admin handle, unlocked with their fingerprint / Face ID. */
-async function unlockAdmin(walletAddress: string) {
+async function unlockAdmin(walletAddress?: string) {
   const c = await client();
-  const admin = await c.recoverFromPasskey();
-  if (admin.address.toLowerCase() !== walletAddress.toLowerCase()) {
-    throw new Error("This fingerprint belongs to a different Emporos balance.");
+  const s = await sdk();
+  if (walletAddress) {
+    const expectedAddress = getAddress(walletAddress);
+    const credential = storedCredential(expectedAddress);
+    if (credential) {
+      return {
+        c,
+        admin: { address: expectedAddress, signer: s.signerFromPasskey(credential) },
+      };
+    }
   }
-  return { c, admin };
+  try {
+    const admin = await c.recoverFromPasskey();
+    if (walletAddress && admin.address.toLowerCase() !== walletAddress.toLowerCase()) {
+      throw new Error("This fingerprint belongs to a different Emporos balance.");
+    }
+    return { c, admin };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const missingKeyStore = /Picked passkey resolves to wallet (0x[0-9a-f]{40}), but that wallet has no keys registered in KeyStore yet/i.exec(message);
+    if (!missingKeyStore) throw friendly(error);
+
+    const recoveredAddress = getAddress(missingKeyStore[1]!);
+    if (walletAddress && recoveredAddress.toLowerCase() !== walletAddress.toLowerCase()) {
+      throw new Error("The selected passkey belongs to a different Emporos balance.");
+    }
+    const credential = storedCredential(recoveredAddress);
+    if (!credential) throw friendly(error);
+    return {
+      c,
+      admin: { address: recoveredAddress, signer: s.signerFromPasskey(credential) },
+    };
+  }
 }
 
 /**

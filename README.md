@@ -118,7 +118,7 @@ Tap **Speak your order** and say it in **Nigerian Pidgin, Yoruba, Hausa, Igbo or
 ## Honest limitations
 
 - **Topping up needs a configured route.** Shops can top up cNGN directly; USD₮→cNGN swaps require `ZEROX_API_KEY` in the server environment and available cNGN liquidity. A bank-transfer on-ramp partner is the main missing piece.
-- **Altana on mainnet is new.** The SDK was released days before submission; we follow its documented API, but the auto-pay grant had not yet completed end-to-end on mainnet at the time of writing. The browser session-key wallet is a working fallback (limits enforced by Emporos, balance is the hard ceiling).
+- **Altana passkey wallets need a first transaction.** The SDK registers the admin key in its on-chain KeyStore on the first action. Emporos saves the passkey's public recovery handle locally so a new wallet can complete that first action after funding. Older wallets created before this recovery data was saved may require Altana support; do not fund a replacement wallet until the existing balance is recovered.
 - **Supplier recipients are checked by Emporos**, not on-chain: Altana restricts the contract and function (`cNGN.transfer`) and the amount, not the recipient.
 - Two passkey prompts exist (sign-in and the Altana balance) because they are separate systems.
 - **Escrow disputes are settled by one arbiter** (the deployer's wallet) for now. A multi-party or reputation-weighted resolution is future work.

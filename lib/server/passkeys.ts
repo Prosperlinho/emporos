@@ -72,7 +72,7 @@ export async function finishRegistration(request: Request, response: unknown) {
     insert into passkeys (id, user_id, public_key, counter, transports)
     values (${credential.id}, ${userId}, ${Buffer.from(credential.publicKey).toString("base64url")}, ${credential.counter}, ${credential.transports ?? []})
     on conflict (id) do nothing`;
-  await startSession(userId);
+  await startSession(userId, "passkey");
   return { user: await currentUser() };
 }
 
@@ -115,6 +115,6 @@ export async function finishAuthentication(request: Request, response: unknown) 
   if (!verification.verified) throw new HttpError(401, "Sign-in failed.");
 
   await sql`update passkeys set counter = ${verification.authenticationInfo.newCounter}, last_used_at = now() where id = ${credentialId}`;
-  await startSession(key.user_id as string);
+  await startSession(key.user_id as string, "passkey");
   return { user: await currentUser() };
 }

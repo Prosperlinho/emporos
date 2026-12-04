@@ -50,9 +50,11 @@ export function hashSecret(value: string): string {
   return createHmac("sha256", secret()).update(value).digest("hex");
 }
 
-export async function startSession(userId: string): Promise<void> {
+export type AuthMethod = "passkey" | "wallet" | "email";
+
+export async function startSession(userId: string, authMethod: AuthMethod): Promise<void> {
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, sign({ uid: userId, exp: Date.now() + SESSION_DAYS * 86_400_000 }), cookieOptions(SESSION_DAYS * 86_400));
+  jar.set(SESSION_COOKIE, sign({ uid: userId, authMethod, exp: Date.now() + SESSION_DAYS * 86_400_000 }), cookieOptions(SESSION_DAYS * 86_400));
   jar.delete(NONCE_COOKIE);
 }
 
@@ -99,6 +101,7 @@ export interface SessionUser {
   email?: string;
   wallet?: string;
   accountType: "buyer" | "supplier";
+  authMethod: AuthMethod;
   isAdmin: boolean;
 }
 
@@ -108,7 +111,7 @@ function listEnv(name: string): string[] {
 
 export async function currentUser(): Promise<SessionUser | null> {
   if (!dbConfigured) return null;
-  const session = unsign<{ uid: string }>((await cookies()).get(SESSION_COOKIE)?.value);
+  const session = unsign<{ uid: string; authMethod?: AuthMethod }>((await cookies()).get(SESSION_COOKIE)?.value);
   if (!session) return null;
   const sql = await db();
   const [row] = await sql`select id, email, wallet, account_type from users where id = ${session.uid}`;
@@ -119,7 +122,8 @@ export async function currentUser(): Promise<SessionUser | null> {
     (wallet !== undefined && listEnv("ADMIN_WALLETS").includes(wallet.toLowerCase())) ||
     (email !== undefined && listEnv("ADMIN_EMAILS").includes(email.toLowerCase()));
   const accountType = row.account_type === "supplier" ? "supplier" : "buyer";
-  return { id: row.id as string, ...(email ? { email } : {}), ...(wallet ? { wallet } : {}), accountType, isAdmin };
+  const authMethod = session.authMethod ?? (wallet ? "wallet" : email ? "email" : "passkey");
+  return { id: row.id as string, ...(email ? { email } : {}), ...(wallet ? { wallet } : {}), accountType, authMethod, isAdmin };
 }
 
 export async function requireUser(): Promise<SessionUser> {

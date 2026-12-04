@@ -19,6 +19,7 @@ const NAV = [
 export default function AppLayout({ children }: { children: ReactNode }) {
   const { ready, user, business, businessLoaded } = useApp();
   const { address } = useAccount();
+  const walletAddress = user?.authMethod === "passkey" ? undefined : address;
   const pathname = usePathname();
   const router = useRouter();
 
@@ -40,13 +41,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </Link>
         <div className="topbar-right">
           <Link href="/docs" className="topbar-help" title="How Emporos works">Help</Link>
-          {(business?.altanaWallet || address) && (
+          {(business?.altanaWallet || walletAddress) && (
             <Link href="/app/add-money" title="Your Emporos balance">
-              <Balances address={(business?.altanaWallet ?? address) as `0x${string}`} compact />
+              <Balances address={(business?.altanaWallet ?? walletAddress) as `0x${string}`} compact />
             </Link>
           )}
           {/* Crypto-wallet users only; fingerprint users never need this. */}
-          {(user?.wallet || address || (!business?.altanaWallet && !user)) && (
+          {user?.authMethod !== "passkey" && (user?.wallet || walletAddress || (!business?.altanaWallet && !user)) && (
             <ConnectButton accountStatus="avatar" chainStatus="icon" showBalance={false} />
           )}
         </div>

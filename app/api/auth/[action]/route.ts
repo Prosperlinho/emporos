@@ -64,7 +64,7 @@ async function walletLogin(request: Request) {
   });
   if (!valid) throw new HttpError(401, "Signature check failed.");
 
-  await startSession(await userByWallet(getAddress(parsed.address)));
+  await startSession(await userByWallet(getAddress(parsed.address)), "wallet");
   return { user: await currentUser() };
 }
 
@@ -119,7 +119,7 @@ async function emailVerify(request: Request) {
   if (!row || row.code_hash !== hashSecret(`${email}:${code}`)) throw new HttpError(401, "That code is wrong or expired.");
   await sql`delete from email_codes where email = ${email}`;
 
-  await startSession(await userByEmail(email));
+  await startSession(await userByEmail(email), "email");
   return { user: await currentUser() };
 }
 

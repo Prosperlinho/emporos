@@ -23,11 +23,13 @@ function isSupplierSignup(): boolean {
   return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("type") === "supplier";
 }
 
-/** Buyers set up their shop; suppliers create an account and supplier profile. */
+/** Let users choose buyer or supplier onboarding before collecting role-specific details. */
 export default function StartPage() {
   const { ready, configured, user, business, refreshUser, refreshBusiness, setBusiness } = useApp();
   const router = useRouter();
-  const supplierSignup = isSupplierSignup();
+  const [accountType, setAccountType] = useState<"buyer" | "supplier">(() => isSupplierSignup() ? "supplier" : "buyer");
+  const [roleSelected, setRoleSelected] = useState(isSupplierSignup);
+  const supplierSignup = accountType === "supplier";
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [name, setName] = useState("");
   const [area, setArea] = useState("");
@@ -37,8 +39,8 @@ export default function StartPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (ready && user && business && !supplierSignup) router.replace(nextPath());
-  }, [ready, user, business, router, supplierSignup]);
+    if (ready && user && business && roleSelected && !supplierSignup) router.replace(nextPath());
+  }, [ready, user, business, router, roleSelected, supplierSignup]);
 
   const weekly = limit === "custom" ? custom.replace(/\D/g, "") : limit;
 
@@ -91,6 +93,21 @@ export default function StartPage() {
   return (
     <main className="shell start">
       <Link className="brand" href="/" aria-label="Emporos home"><LogoMark size={28} /><span>emporos</span></Link>
+      {!roleSelected ? (
+        <section className="start-card">
+          <h1>How will you use Emporos?</h1>
+          <p className="muted">Choose the account that fits. You can create a supplier profile without setting up a shop.</p>
+          <div className="stack">
+            <button type="button" className="btn primary block" onClick={() => { setAccountType("buyer"); setRoleSelected(true); }}>
+              I buy for a shop
+            </button>
+            <button type="button" className="btn block" onClick={() => { setAccountType("supplier"); setRoleSelected(true); }}>
+              I supply products to shops
+            </button>
+          </div>
+        </section>
+      ) : (
+      <>
       <div className="timeline" aria-label={`Step ${supplierSignup && step === 3 ? 2 : step} of ${supplierSignup ? 2 : 3}`}>
         {(supplierSignup ? [1, 3] : [1, 2, 3]).map((n) => <span key={n} className={step >= n ? "on" : ""} />)}
       </div>
@@ -153,6 +170,8 @@ export default function StartPage() {
             </button>
           </div>
         </div>
+      )}
+      </>
       )}
 
       <p className="small muted" style={{ textAlign: "center", marginTop: 18 }}>

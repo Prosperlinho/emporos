@@ -229,8 +229,8 @@ export default function SettingsPage() {
     if (!business) return say("agent", "Save your business profile first.", true);
     setBusy(true);
     try {
-      const { setUpAltanaWallet } = await import("@/lib/altana.ts");
-      const altanaWallet = await setUpAltanaWallet("recover");
+      const { recoverAltanaWallet: recover } = await import("@/lib/altana.ts");
+      const altanaWallet = await recover(business.altanaWallet);
       setBusiness(await store.saveBusiness({ ...business, altanaWallet }));
       say("agent", "Found your Emporos balance.");
     } catch (e) {
