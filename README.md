@@ -4,7 +4,7 @@
 
 🔗 **Live:** https://emporos-mu.vercel.app · **Agent directory:** https://emporos-mu.vercel.app/agents
 
-Emporos uses live supplier listings and Celo mainnet. A shop account and connected database are required; payments are real. The legacy CLI's optional paid research is mainnet-only, capped at 0.01 USDC, and blocked unless `ALLOW_UNTAGGED_X402=1` is deliberately set; it also requires a separate typed confirmation.
+Emporos uses live supplier listings and Celo mainnet. A buyer account and connected database are required; buyers can sign up for a shop or for personal use, and payments are real. The legacy CLI's optional paid research is mainnet-only, capped at 0.01 USDC, and blocked unless `ALLOW_UNTAGGED_X402=1` is deliberately set; it also requires a separate typed confirmation.
 
 Small shops in Nigeria restock by phoning suppliers, comparing prices in their heads and paying in cash or by transfer. Emporos is a restocking agent that does that work: the owner types or **speaks** a request the way they'd tell a supplier, and the agent finds the best quote, explains why, and pays the supplier in cNGN. It pays on its own within a weekly limit the owner sets; anything over that waits for the owner's fingerprint.
 
@@ -108,7 +108,7 @@ Tap **Speak your order** and say it in **Nigerian Pidgin, Yoruba, Hausa, Igbo or
 ## Built for shop owners, not crypto users
 
 - **Sign up with fingerprint or Face ID** (WebAuthn passkeys). No password, no seed phrase, no browser wallet. Crypto-wallet sign-in (SIWE) and email codes are available under "Other ways".
-- **Three-screen start:** shop name and area, weekly limit (₦100k / ₦500k / ₦1m / other), secure account.
+- **Flexible start:** choose shop buyer, personal buyer (no shop name or location required), or supplier. Buyers set a weekly limit before securing the account.
 - **Plain language:** "Emporos balance", "weekly limit", "trusted suppliers", "proof of payment". Chain details live under "Technical details".
 - **Suppliers** create their own account and profile at `/supplier`, list products, prices, stock and delivery days, and can create a fingerprint-protected payout account instead of pasting a wallet address.
 - Mobile-first; motion respects `prefers-reduced-motion`.

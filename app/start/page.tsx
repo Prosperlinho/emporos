@@ -28,8 +28,10 @@ export default function StartPage() {
   const { ready, configured, user, business, refreshUser, refreshBusiness, setBusiness } = useApp();
   const router = useRouter();
   const [accountType, setAccountType] = useState<"buyer" | "supplier">(() => isSupplierSignup() ? "supplier" : "buyer");
+  const [personalBuyer, setPersonalBuyer] = useState(false);
   const [roleSelected, setRoleSelected] = useState(isSupplierSignup);
   const supplierSignup = accountType === "supplier";
+  const flowSteps = supplierSignup ? [1, 3] : personalBuyer ? [2, 3] : [1, 2, 3];
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [name, setName] = useState("");
   const [area, setArea] = useState("");
@@ -48,7 +50,8 @@ export default function StartPage() {
     setBusy(true);
     setError("");
     try {
-      if (!user) await createAccountWithPasskey(name, supplierSignup ? "supplier" : "buyer");
+      const profileName = personalBuyer ? "Personal buyer" : name.trim();
+      if (!user) await createAccountWithPasskey(profileName, supplierSignup ? "supplier" : "buyer");
       const signedIn = user ?? await refreshUser();
       if (!signedIn) throw new Error("Account creation finished, but sign-in could not be confirmed. Please sign in and continue.");
       const { httpStore } = await import("@/lib/data/http-store.ts");
@@ -65,8 +68,8 @@ export default function StartPage() {
         router.replace(nextPath() === "/app" ? "/supplier" : nextPath());
       } else {
         const saved = await httpStore.saveBusiness({
-          name: name.trim(),
-          location: area.trim(),
+          name: profileName,
+          location: personalBuyer ? "" : area.trim(),
           defaultCurrency: "cNGN",
           rulesSavedAt: new Date().toISOString(),
           rules: { ...DEFAULT_RULES, maxPerOrder: weekly, periodCap: weekly, period: "weekly", requireApprovedSupplier: true },
@@ -96,23 +99,26 @@ export default function StartPage() {
       {!roleSelected ? (
         <section className="start-card">
           <h1>How will you use Emporos?</h1>
-          <p className="muted">Choose the account that fits. You can create a supplier profile without setting up a shop.</p>
+          <p className="muted">Buy for your shop, buy for yourself, or set up as a supplier.</p>
           <div className="stack">
-            <button type="button" className="btn primary block" onClick={() => { setAccountType("buyer"); setRoleSelected(true); }}>
+            <button type="button" className="btn primary block" onClick={() => { setAccountType("buyer"); setPersonalBuyer(false); setStep(1); setRoleSelected(true); }}>
               I buy for a shop
             </button>
-            <button type="button" className="btn block" onClick={() => { setAccountType("supplier"); setRoleSelected(true); }}>
+            <button type="button" className="btn block" onClick={() => { setAccountType("buyer"); setPersonalBuyer(true); setStep(2); setRoleSelected(true); }}>
+              I&apos;m buying for myself
+            </button>
+            <button type="button" className="btn block" onClick={() => { setAccountType("supplier"); setPersonalBuyer(false); setStep(1); setRoleSelected(true); }}>
               I supply products to shops
             </button>
           </div>
         </section>
       ) : (
       <>
-      <div className="timeline" aria-label={`Step ${supplierSignup && step === 3 ? 2 : step} of ${supplierSignup ? 2 : 3}`}>
-        {(supplierSignup ? [1, 3] : [1, 2, 3]).map((n) => <span key={n} className={step >= n ? "on" : ""} />)}
+      <div className="timeline" aria-label={`Step ${flowSteps.indexOf(step) + 1} of ${flowSteps.length}`}>
+        {flowSteps.map((n) => <span key={n} className={step >= n ? "on" : ""} />)}
       </div>
 
-      {step === 1 && (
+      {step === 1 && !personalBuyer && (
         <form className="start-card" onSubmit={(e) => { e.preventDefault(); if (name.trim()) setStep(supplierSignup ? 3 : 2); }}>
           <h1>{supplierSignup ? "What's your supplier business called?" : "What's your shop called?"}</h1>
           <label className="field"><span>{supplierSignup ? "Supplier business name" : "Shop name"}</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={supplierSignup ? "Tunde Foods Wholesale" : "Mama Tunde Provisions"} maxLength={120} required /></label>
@@ -137,7 +143,7 @@ export default function StartPage() {
             <label className="field"><span>Weekly limit (₦)</span><input autoFocus inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value.replace(/\D/g, ""))} placeholder="250000" /></label>
           )}
           <div className="row">
-            <button type="button" className="btn" onClick={() => setStep(1)}>Back</button>
+            <button type="button" className="btn" onClick={() => personalBuyer ? setRoleSelected(false) : setStep(1)}>Back</button>
             <button className="btn primary" style={{ flex: 1 }} disabled={!(Number(weekly) > 0)}>Continue</button>
           </div>
         </form>
@@ -145,18 +151,22 @@ export default function StartPage() {
 
       {step === 3 && (
         <div className="start-card">
-          <h1>{supplierSignup ? (user ? "Create supplier profile" : "Create supplier account") : user ? "Save your shop" : "Secure your account"}</h1>
+          <h1>{supplierSignup ? (user ? "Create supplier profile" : "Create supplier account") : personalBuyer ? (user ? "Create personal buyer profile" : "Secure your personal buyer account") : user ? "Save your shop" : "Secure your account"}</h1>
           <p className="muted">
             {supplierSignup
               ? user
                 ? "We'll add this supplier profile to your account."
                 : "Create your account with your phone's fingerprint or Face ID, then start listing products."
+              : personalBuyer
+              ? user
+                ? "We'll set up your buyer account without a shop profile. Add a delivery area when you place an order."
+                : "Create your buyer account with your phone's fingerprint or Face ID. You don't need a shop."
               : user
               ? "You're signed in. We'll save your shop and take you in."
               : "No password. You'll sign in with your phone's fingerprint or Face ID."}
           </p>
           <dl className="kv">
-            <dt>{supplierSignup ? "Supplier" : "Shop"}</dt><dd>{name}{area ? `, ${area}` : ""}</dd>
+            <dt>{supplierSignup ? "Supplier" : personalBuyer ? "Account" : "Shop"}</dt><dd>{personalBuyer ? "Personal buyer" : `${name}${area ? `, ${area}` : ""}`}</dd>
             {!supplierSignup && <><dt>Weekly limit</dt><dd>{Number(weekly) > 0 ? formatNaira(weekly) : "—"}</dd></>}
           </dl>
           {!user && !passkeysSupported() && (
@@ -166,7 +176,7 @@ export default function StartPage() {
           <div className="row">
             <button type="button" className="btn" onClick={() => setStep(supplierSignup ? 1 : 2)} disabled={busy}>Back</button>
             <button type="button" className="btn primary" style={{ flex: 1 }} disabled={busy || (!user && !passkeysSupported())} onClick={() => void finish()}>
-              {busy ? "One moment…" : supplierSignup ? user ? "Create supplier profile" : "Create account with fingerprint or Face ID" : user ? "Save and continue" : "Continue with fingerprint or Face ID"}
+              {busy ? "One moment…" : supplierSignup ? user ? "Create supplier profile" : "Create account with fingerprint or Face ID" : personalBuyer ? user ? "Create personal buyer profile" : "Create personal buyer account" : user ? "Save and continue" : "Continue with fingerprint or Face ID"}
             </button>
           </div>
         </div>

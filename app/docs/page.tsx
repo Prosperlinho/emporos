@@ -66,13 +66,13 @@ export default function DocsPage() {
               <li><b>Pay.</b> If the order is inside your weekly limit and the supplier is trusted, it pays on its own. If not, it asks you first.</li>
             </ol>
             <p>Every order gets a receipt that shows the supplier, the price, why it was chosen, the other quotes it looked at, and proof of payment.</p>
-            <p><Link href="/start">Create your shop account</Link> to start buying with Emporos.</p>
+            <p><Link href="/start">Create a buyer account</Link> to start buying with Emporos. You can buy for a shop or for yourself.</p>
           </Section>
 
           <Section id="shops" title="For shop owners">
             <h3>Get started</h3>
             <ol>
-              <li>Tap <b>Get started</b> and enter your shop name and area.</li>
+              <li>Tap <b>Get started</b> and choose whether you&apos;re buying for a shop or for yourself. Shop buyers enter a shop name and area; personal buyers can continue without either.</li>
               <li>Choose how much Emporos can spend each week without asking you (for example ₦500,000).</li>
               <li>Secure your account with your phone&apos;s fingerprint or Face ID. There is no password.</li>
             </ol>
@@ -223,6 +223,8 @@ export default function DocsPage() {
           <Section id="faq" title="FAQ">
             <h3>Do I need a crypto wallet?</h3>
             <p>No. You sign in and approve payments with your fingerprint or Face ID. If you already use a crypto wallet, you can sign in with it under &ldquo;Other ways to sign in&rdquo;.</p>
+            <h3>Can I buy without a shop?</h3>
+            <p>Yes. Choose <b>I&apos;m buying for myself</b> during sign-up. You can set a weekly spend limit and enter the delivery area with each order.</p>
             <h3>What is cNGN?</h3>
             <p>A stablecoin worth one Nigerian naira, on the Celo network. Payments in cNGN settle in seconds and cost very little.</p>
             <h3>How do I get cNGN into my balance?</h3>
