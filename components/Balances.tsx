@@ -9,7 +9,7 @@ function fmt(value: bigint, decimals: number, maxFraction = 2): string {
   return n.toLocaleString("en-NG", { maximumFractionDigits: maxFraction });
 }
 
-/** USD₮ and cNGN balances for an address on Celo mainnet. */
+/** USD₮, cNGN, and CELO balances for an address on Celo mainnet. */
 export function Balances({ address, compact }: { address: `0x${string}` | undefined; compact?: boolean }) {
   const { data, isLoading, error } = useBalances(address);
   if (!address) return null;
@@ -19,7 +19,7 @@ export function Balances({ address, compact }: { address: `0x${string}` | undefi
   const cngn = data.cngn === null ? "set cNGN address" : `₦${fmt(data.cngn, data.cngnDecimals ?? 18)}`;
   if (compact) {
     return (
-      <span className="badge green" title={`Fee credit: ${fmt(data.usdt, 6)}`}>
+      <span className="badge green" title={`Relay fee balance: ${fmt(data.celo, 18, 4)} CELO`}>
         {cngn}
       </span>
     );

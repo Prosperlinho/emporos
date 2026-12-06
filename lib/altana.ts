@@ -9,9 +9,9 @@
 //  • Revoking is one on-chain transaction; funds stay in the owner's Altana wallet.
 //
 // The SDK is loaded on demand so it never weighs on pages that don't use it.
-import { bytesToHex, encodeFunctionData, erc20Abi, getAddress, hexToBytes, type Hex } from "viem";
+import { bytesToHex, encodeFunctionData, erc20Abi, getAddress, hexToBytes, parseEther, type Hex } from "viem";
 import type { PasskeyCredential } from "@altananetwork/sdk";
-import { ATTRIBUTION_CODE, CNGN_ADDRESS, USDT_ADDRESS } from "./chain/config.ts";
+import { ATTRIBUTION_CODE, CNGN_ADDRESS } from "./chain/config.ts";
 import { PaymentError } from "./chain/tx.ts";
 import { encodeEscrow, ESCROW_ADDRESS, openCalls } from "./escrow/index.ts";
 import { koboToTokenUnits, toKobo } from "./money.ts";
@@ -49,7 +49,7 @@ function friendly(error: unknown): Error {
   }
   if (/NotAllowed|abort|cancel/i.test(message)) return new Error("Cancelled. Tap the button to try again.");
   if (/fee|insufficient|short by|not enough|balance/i.test(message)) {
-    return new Error("Not enough fee credit or balance. Add about $1 of USD₮ (and the naira you want to spend) on the Money page, then try again.");
+    return new Error("This Celo transaction needs CELO for its relay fee. Emporos will request a small top-up from the fee pool when available; otherwise add CELO to your Emporos balance and try again.");
   }
   if (/no (passkey|credential)|not found.*passkey|recover/i.test(message)) {
     return new Error("This phone doesn't have the fingerprint for that account. Use the phone you set it up on, or sign in there.");
@@ -227,9 +227,33 @@ export async function recoverAltanaWallet(walletAddress?: string): Promise<`0x${
   return getAddress(admin.address);
 }
 
+function requiredNativeBalance(
+  balances: readonly { address: string; token: string; needed: bigint; reason?: string }[],
+  walletAddress: string,
+  nativeToken: string,
+): bigint {
+  const payer = getAddress(walletAddress).toLowerCase();
+  const matching = balances.filter((balance) => balance.address.toLowerCase() === payer && balance.token.toLowerCase() === nativeToken.toLowerCase());
+  if (!matching.length || matching.some((balance) => balance.reason)) {
+    throw new Error("Altana could not quote the CELO balance needed for this action. Nothing was sent.");
+  }
+  return matching.reduce((total, balance) => total + balance.needed, 0n);
+}
+
+async function sponsorCeloShortfall(neededWei: bigint): Promise<void> {
+  const response = await fetch("/api/agent-id-sponsor", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ neededWei: neededWei.toString() }),
+  });
+  const result = await response.json() as { error?: string };
+  if (!response.ok) throw new Error(result.error || "The Emporos CELO fee pool could not fund this action.");
+}
+
 /**
  * Step 2: grant the agent's session key, with its cap and expiry written on-chain.
- * Needs the wallet funded (fees are paid by the wallet, in USD₮ when available).
+ * A capped CELO fee-pool top-up covers the quoted fee shortfall when available.
  */
 export async function grantAltanaSession(
   businessId: string,
@@ -242,12 +266,13 @@ export async function grantAltanaSession(
     const { c, admin } = await unlockAdmin(walletAddress);
     const sessionSigner = s.createPrivateKeySigner();
     const expiry = Math.floor(new Date(limits.expiresAt).getTime() / 1000);
-    const result = await c.grantSession({
+    const grantOptions = {
       wallet: admin,
       signer: admin.signer,
       sessionSigner,
       expiry,
-      feeToken: [USDT_ADDRESS, cngn],
+      feeToken: s.NATIVE_TOKEN,
+      feeSpendLimit: parseEther("0.05"),
       permissions: {
         calls: [
           { to: cngn, signature: "transfer(address,uint256)" },
@@ -255,10 +280,14 @@ export async function grantAltanaSession(
         ],
         spend: [{ token: cngn, limit: koboToTokenUnits(toKobo(limits.spendCap), CNGN_DECIMALS), period: limits.period }],
       },
-    });
+    };
+    const quote = await c.quoteGrantSession(grantOptions);
+    if (!quote.complete) throw new Error("Altana couldn't quote the CELO fee for activating auto-pay. Nothing was sent.");
+    await sponsorCeloShortfall(requiredNativeBalance(quote.balances, walletAddress, s.NATIVE_TOKEN));
+    const result = await c.grantSession(grantOptions);
     if (result.status !== "granted") {
       const failed = result.legs.filter((leg) => leg.status === "FAILED").map((leg) => `${leg.kind} on ${leg.chainId}`);
-      throw new Error(`Altana could not grant the session (${failed.join(", ") || "unknown step"}). Check the wallet has USD₮ or CELO for fees.`);
+      throw new Error(`Altana could not grant the session (${failed.join(", ") || "unknown step"}). Check the CELO fee pool or your Emporos balance.`);
     }
     localStorage.setItem(sessionKeyName(businessId), sessionSigner._privateKey);
     localStorage.setItem(sessionName(businessId), JSON.stringify(s.serializeSession(result)));
@@ -306,7 +335,7 @@ export async function payWithAltana(businessId: string, recipient: string, amoun
   try {
     result = await c.execute({
       session,
-      feeToken: [USDT_ADDRESS, cngn],
+      feeToken: s.NATIVE_TOKEN,
       calls: paymentCalls(cngn, recipient, amount, escrow),
     });
   } catch (error) {
@@ -323,7 +352,8 @@ export async function revokeAltanaSession(businessId: string, policy: AgentPolic
   try {
     const { c, admin } = await unlockAdmin(policy.address);
     if (!policy.sessionPublicKey) throw new Error("No session on record to revoke.");
-    const result = await c.revokeSession({ wallet: admin, signer: admin.signer, session: policy.sessionPublicKey as Hex, feeToken: USDT_ADDRESS });
+    const s = await sdk();
+    const result = await c.revokeSession({ wallet: admin, signer: admin.signer, session: policy.sessionPublicKey as Hex, feeToken: s.NATIVE_TOKEN });
     localStorage.removeItem(sessionKeyName(businessId));
     localStorage.removeItem(sessionName(businessId));
     return (result as { transactionHash?: Hex }).transactionHash;
@@ -380,8 +410,30 @@ export async function registerAltanaAgentId(
   identity: { name: string; description: string; endpoint: string },
 ): Promise<{ agentId: string; registry: string; transactionHash?: string } | null> {
   try {
+    if (!ATTRIBUTION_CODE) throw new PaymentError("config", "Set NEXT_PUBLIC_ATTRIBUTION_CODE before registering the Agent ID. Nothing was sent.");
     const { c, admin } = await unlockAdmin(walletAddress);
-    const outcome = await c.registerAgentIdentity({ wallet: admin, signer: admin.signer, identity, feeToken: USDT_ADDRESS });
+    const s = await sdk();
+    const address = getAddress(walletAddress);
+    if (await s.erc8004AgentCount(s.CELO, address) > 0n) return null;
+    const record = s.agentIdentityFile(s.CELO, address, identity);
+    const uri = s.encodeErc8004AgentUri(record);
+    const call = s.buildErc8004RegisterCall(s.CELO.chainId, uri, [s.ALTANA_AGENT_TAG]);
+    const quote = await c.quoteExecute({
+      wallet: admin,
+      signer: admin.signer,
+      calls: call,
+      feeToken: s.NATIVE_TOKEN,
+    });
+    if (quote.feeToken?.toLowerCase() !== s.NATIVE_TOKEN.toLowerCase()) {
+      throw new Error("Altana did not return a CELO fee quote. Nothing was sent.");
+    }
+    await sponsorCeloShortfall(quote.fee + quote.value);
+    const outcome = await c.registerAgentIdentity({
+      wallet: admin,
+      signer: admin.signer,
+      identity,
+      feeToken: s.NATIVE_TOKEN,
+    });
     if (outcome.status === "registered") {
       return { agentId: outcome.agentId, registry: outcome.registry, ...(outcome.transactionHash ? { transactionHash: outcome.transactionHash } : {}) };
     }
@@ -398,11 +450,12 @@ export async function payAsOwnerWithAltana(walletAddress: string, recipient: str
   let result;
   try {
     const { c, admin } = await unlockAdmin(walletAddress);
+    const s = await sdk();
     const amount = koboToTokenUnits(toKobo(amountNaira), CNGN_DECIMALS);
     result = await c.execute({
       wallet: admin,
       signer: admin.signer,
-      feeToken: [USDT_ADDRESS, cngn],
+      feeToken: s.NATIVE_TOKEN,
       calls: paymentCalls(cngn, recipient, amount, escrow),
     });
   } catch (error) {
@@ -427,10 +480,11 @@ export async function escrowActionWithAltana(
   let result;
   try {
     const { c, admin } = await unlockAdmin(walletAddress);
+    const s = await sdk();
     result = await c.execute({
       wallet: admin,
       signer: admin.signer,
-      feeToken: [USDT_ADDRESS, ...(CNGN_ADDRESS ? [CNGN_ADDRESS] : [])],
+      feeToken: s.NATIVE_TOKEN,
       calls: [{ to: ESCROW_ADDRESS, value: 0n, data: encodeEscrow[action](orderKey) }],
     });
   } catch (error) {
@@ -445,16 +499,30 @@ export async function escrowActionWithAltana(
  * Send money out of an Emporos balance / payout account to any Celo address
  * (e.g. an exchange deposit address to cash out). Confirmed with fingerprint / Face ID.
  */
-export async function sendFromAltana(walletAddress: string, token: `0x${string}`, to: string, amount: bigint): Promise<Hex> {
+export async function sendFromAltana(walletAddress: string, token: `0x${string}`, to: string, amount: bigint, sponsorFee = false): Promise<Hex> {
   if (amount <= 0n) throw new Error("Enter an amount to send.");
   let result;
   try {
     const { c, admin } = await unlockAdmin(walletAddress);
+    const s = await sdk();
+    const call = { to: token, value: 0n, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [getAddress(to), amount] }) };
+    if (sponsorFee) {
+      const quote = await c.quoteExecute({
+        wallet: admin,
+        signer: admin.signer,
+        calls: call,
+        feeToken: s.NATIVE_TOKEN,
+      });
+      if (quote.feeToken?.toLowerCase() !== s.NATIVE_TOKEN.toLowerCase()) {
+        throw new Error("Altana did not return a CELO fee quote. Nothing was sent.");
+      }
+      await sponsorCeloShortfall(quote.fee + quote.value);
+    }
     result = await c.execute({
       wallet: admin,
       signer: admin.signer,
-      feeToken: [USDT_ADDRESS, ...(CNGN_ADDRESS ? [CNGN_ADDRESS] : [])],
-      calls: [{ to: token, value: 0n, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [getAddress(to), amount] }) }],
+      feeToken: s.NATIVE_TOKEN,
+      calls: [call],
     });
   } catch (error) {
     throw friendly(error);

@@ -77,7 +77,7 @@ export default function DocsPage() {
               <li>Secure your account with your phone&apos;s fingerprint or Face ID. There is no password.</li>
             </ol>
             <h3>Add money</h3>
-            <p>Open <b>Add money</b> to create your <b>Emporos balance</b>. Before showing its deposit address, Emporos asks your device to prove it can use the saved passkey. For a new balance, send only a small cNGN test amount first, then withdraw up to ₦500 to another Celo wallet you control. Wait for that withdrawal to confirm before adding more. Send only the fee credit needed for the test; transactions on Celo cannot be reversed.</p>
+            <p>Open <b>Add money</b> to create your <b>Emporos balance</b>. Before showing its deposit address, Emporos asks your device to prove it can use the saved passkey. For a new balance, send only a small cNGN test amount first, then withdraw up to ₦500 to another Celo wallet you control. Wait for that withdrawal to confirm before adding more. The Emporos CELO pool may cover the quoted first-transaction fee, auto-pay activation, and Agent ID registration when available; otherwise keep CELO available for Celo relay fees. Transactions on Celo cannot be reversed.</p>
             <h3>Turn on auto-pay</h3>
             <p>Under <b>Account → Auto-pay</b>, tap <b>Turn on auto-pay</b>. You confirm twice with your fingerprint: once to lock in your weekly limit, and once to get your shop&apos;s public agent ID. After that, Emporos pays your <b>trusted suppliers</b> on its own, up to your limit.</p>
             <h3>Buying</h3>

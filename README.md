@@ -48,7 +48,7 @@ Suppliers can open **Sell to shops** at `/supplier` and choose **Create an accou
 | Live configuration (no secrets) | https://emporos-mu.vercel.app/api/status |
 | Pay-on-delivery escrow (EmporosEscrow) | [`0xa056f5c60ac2c9bfa7ac51ece0b0dd76b0a779c5`](https://celoscan.io/address/0xa056f5c60ac2c9bfa7ac51ece0b0dd76b0a779c5), token cNGN, deployed in [`0xcf428772…ad82c`](https://celoscan.io/tx/0xcf428772b04e6933c43a286fd3607078b5d2c64ff29e91149c847d61f18ad82c) with the attribution tag |
 
-Every transaction Emporos signs (supplier payment, USD₮→cNGN swap and approval, agent registration, session grant/revoke, wallet sweep) carries the attribution suffix. A transaction cannot be sent without the code configured.
+Every transaction Emporos signs (supplier payment, USD₮→cNGN swap and approval, CELO pool transfer, agent registration, session grant/revoke, wallet sweep) carries the attribution suffix. A transaction cannot be sent without the code configured.
 
 ---
 
@@ -89,7 +89,8 @@ Tap **Speak your order** and say it in **Nigerian Pidgin, Yoruba, Hausa, Igbo or
 | Technology | Where | What it does |
 | --- | --- | --- |
 | **cNGN** (`0xF6829D…271a4f`, verified on-chain: name/symbol cNGN, 6 decimals) | `lib/payments.ts`, `lib/altana.ts` | Suppliers are paid in naira stablecoin |
-| **USD₮ on Celo** | `lib/payments.ts`, `lib/fx/server.ts` | Tops up cNGN when the balance is short; pays Altana relay fees |
+| **USD₮ on Celo** | `lib/payments.ts`, `lib/fx/server.ts` | Tops up cNGN when the balance is short |
+| **CELO fee pool** | `lib/server/agent-id-sponsor.ts`, `/api/agent-id-sponsor` | Funds only live-quoted CELO shortfalls for auto-pay activation and Agent ID registration; each business has a capped allowance |
 | **ERC-8004 Identity Registry** | `lib/erc8004.ts`, `lib/altana.ts`, `app/api/agent-registration` | Each shop's agent gets a public on-chain ID; its document is served by Emporos and self-updates with the ID |
 | **ERC-8021 attribution** (`@celo/attribution-tags`, Altana `appCode`) | `lib/chain/tx.ts`, `lib/altana.ts` | Tags every Emporos transaction |
 | **Altana agent wallets** (SDK 1.2) | `lib/altana.ts` | The shop's "Emporos balance": a passkey-secured smart wallet. Auto-pay is a session key whose limits are **enforced on-chain**: it may only call `cNGN.transfer`, up to the weekly cap, until expiry. Revocable in one transaction |
@@ -121,6 +122,7 @@ Tap **Speak your order** and say it in **Nigerian Pidgin, Yoruba, Hausa, Igbo or
 
 - **Topping up needs a configured route.** Shops can top up cNGN directly; USD₮→cNGN swaps require `ZEROX_API_KEY` in the server environment and available cNGN liquidity. A bank-transfer on-ramp partner is the main missing piece.
 - **Altana passkey wallets need a first transaction.** The SDK registers the admin key in its on-chain KeyStore on the first action. Emporos saves the passkey's public recovery handle locally so a new wallet can complete that first action after funding. Older wallets created before this recovery data was saved may require Altana support; do not fund a replacement wallet until the existing balance is recovered.
+- **The optional CELO fee pool is server-funded.** Configure a dedicated low-balance wallet with `AGENT_ID_SPONSOR_PRIVATE_KEY` and set `AGENT_ID_SPONSOR_MAX_CELO` in the server environment. Emporos quotes the Altana relay fee and sponsors only the shortfall, with a lifetime cap per business. Pool transfers and registration actions carry the project's attribution tag. The pool does not fund ongoing agent payments.
 - **Supplier recipients are checked by Emporos**, not on-chain: Altana restricts the contract and function (`cNGN.transfer`) and the amount, not the recipient.
 - Two passkey prompts exist (sign-in and the Altana balance) because they are separate systems.
 - **Escrow disputes are settled by one arbiter** (the deployer's wallet) for now. A multi-party or reputation-weighted resolution is future work.

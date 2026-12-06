@@ -24,6 +24,16 @@ const SCHEMA = [
      doc jsonb not null,
      updated_at timestamptz not null default now()
    )`,
+  `create table if not exists agent_id_sponsor_claims (
+     business_id uuid primary key references businesses (id) on delete cascade,
+     user_id uuid not null unique references users (id) on delete cascade,
+     recipient text not null check (recipient ~ '^0x[0-9a-fA-F]{40}$'),
+     amount_wei numeric(78, 0) not null default 0 check (amount_wei >= 0),
+     status text not null check (status in ('pending', 'confirmed', 'failed')),
+     transaction_hash text,
+     created_at timestamptz not null default now(),
+     updated_at timestamptz not null default now()
+   )`,
   `create table if not exists suppliers (
      id uuid primary key default gen_random_uuid(),
      owner_id uuid references users (id) on delete set null,

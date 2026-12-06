@@ -240,7 +240,7 @@ export default function SupplierPortal() {
                 <p className="sub">We won&apos;t save or publish this payout address until its passkey is verified and a small withdrawal confirms.</p>
                 {payoutRecoveryVerified && !payoutReady && (
                   <div className="stack" style={{ marginTop: 10 }}>
-                    <div className="notice warn">Send only a small cNGN test deposit (up to ₦500) and a small amount of USD₮ for network fees. Keep the rest elsewhere until the withdrawal succeeds.</div>
+                    <div className="notice warn">Send only a small cNGN test deposit (up to ₦500) and a small amount of CELO for network fees. Keep the rest elsewhere until the withdrawal succeeds.</div>
                     <div className="mono add-address">{pendingPayoutWallet}</div>
                     <button className="btn block" onClick={() => void copyPendingPayout()}>{copiedPayout ? "Copied ✓" : "Copy test deposit address"}</button>
                   </div>

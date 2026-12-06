@@ -9,13 +9,15 @@ import {
   type Address,
   type Chain,
   type Hex,
-  type PublicClient,
   type Transport,
   type WalletClient,
 } from "viem";
 import { ATTRIBUTION_CODE, CELO_CHAIN_ID } from "./config.ts";
 
 export type Signer = WalletClient<Transport, Chain, Account>;
+type ReceiptWaiter = {
+  waitForTransactionReceipt(args: { hash: Hex; timeout: number }): Promise<{ status: "success" | "reverted" }>;
+};
 
 export type PaymentErrorCode =
   | "config"
@@ -83,7 +85,7 @@ export async function assertCelo(signer: Signer): Promise<void> {
  */
 export async function sendTagged(
   signer: Signer,
-  publicClient: PublicClient,
+  publicClient: ReceiptWaiter,
   tx: { to: Address; data: Hex; value?: bigint },
 ): Promise<Hex> {
   const data = tag(tx.data);

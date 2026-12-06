@@ -15,6 +15,7 @@ export function WithdrawPanel({
   title = "Send money out",
   intro,
   testOnly = false,
+  sponsorActivationFee = false,
   requireRecoveryCheck = false,
   onRecoveryVerified,
   onSuccessfulSend,
@@ -23,6 +24,7 @@ export function WithdrawPanel({
   title?: string;
   intro?: string;
   testOnly?: boolean;
+  sponsorActivationFee?: boolean;
   requireRecoveryCheck?: boolean;
   onRecoveryVerified?: (walletActivated: boolean) => void;
   onSuccessfulSend?: () => void;
@@ -86,7 +88,7 @@ export function WithdrawPanel({
       setBusy(true);
       setMsg({ text: "Confirm with your fingerprint or Face ID…" });
       const { sendFromAltana } = await import("@/lib/altana.ts");
-      const hash = await sendFromAltana(wallet, token, to.trim(), units);
+      const hash = await sendFromAltana(wallet, token, to.trim(), units, sponsorActivationFee);
       if (restrictedTest) setWalletActivated(true);
       onSuccessfulSend?.();
       setMsg({ text: `Sent ${label}${Number(amount).toLocaleString("en-NG")}.`, hash });
@@ -160,7 +162,7 @@ export function WithdrawPanel({
         {!restrictedTest && (
           <div className="choice">
             <button type="button" className={`choice-item ${asset === "cngn" ? "on" : ""}`} onClick={() => setAsset("cngn")}>Naira (cNGN)</button>
-            <button type="button" className={`choice-item ${asset === "usdt" ? "on" : ""}`} onClick={() => setAsset("usdt")}>Fee credit (USD₮)</button>
+            <button type="button" className={`choice-item ${asset === "usdt" ? "on" : ""}`} onClick={() => setAsset("usdt")}>USD₮</button>
           </div>
         )}
         <label className="field">

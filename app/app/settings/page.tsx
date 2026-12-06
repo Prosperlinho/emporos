@@ -16,6 +16,9 @@ import { agentPolicyActive, DEFAULT_RULES } from "@/lib/rules.ts";
 import type { Business, SpendingRules, Supplier } from "@/lib/types.ts";
 
 type Msg = { text: string; error?: boolean } | null;
+type SponsorPool =
+  | { configured: false; maxPerBusinessCelo?: string }
+  | { configured: true; address: string; balanceCelo: string; maxPerBusinessCelo: string };
 
 export default function SettingsPage() {
   const { store, business, setBusiness, user, signOut } = useApp();
@@ -33,6 +36,9 @@ export default function SettingsPage() {
   const [listOnRegister, setListOnRegister] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Record<string, Msg>>({});
+  const [sponsorPool, setSponsorPool] = useState<SponsorPool | null>(null);
+  const [sponsorPoolLoading, setSponsorPoolLoading] = useState(false);
+  const [sponsorPoolError, setSponsorPoolError] = useState("");
 
   useEffect(() => {
     if (business) {
@@ -41,6 +47,27 @@ export default function SettingsPage() {
     }
   }, [business]);
   useEffect(() => { store.listSuppliers().then(setSuppliers, () => setSuppliers([])); }, [store]);
+  useEffect(() => {
+    if (!user?.isAdmin) return;
+    let active = true;
+    setSponsorPoolLoading(true);
+    void fetch("/api/agent-id-sponsor", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json() as SponsorPool & { error?: string };
+        if (!response.ok) throw new Error(result.error || "Could not load the CELO fee pool.");
+        if (active) {
+          setSponsorPool(result);
+          setSponsorPoolError("");
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setSponsorPoolError(errorText(error));
+      })
+      .finally(() => {
+        if (active) setSponsorPoolLoading(false);
+      });
+    return () => { active = false; };
+  }, [user?.isAdmin]);
 
   const say = (key: string, text: string, error = false) => setMsg((m) => ({ ...m, [key]: { text, error } }));
 
@@ -351,7 +378,7 @@ export default function SettingsPage() {
             {agent.provider === "altana" ? (
               <>
                 <p className="small muted" style={{ marginTop: 8 }}>
-                  Limits on-chain: cNGN transfers only, up to {formatNaira(agent.spendCap)} per {agent.period ?? "period"}. Fund it with cNGN, plus a little USD₮ for fees.
+                  Limits on-chain: cNGN transfers only, up to {formatNaira(agent.spendCap)} per {agent.period ?? "period"}. Fund it with cNGN for spending and CELO for relay fees. The pool only covers activation and Agent ID registration.
                 </p>
                 {!altanaReady && <div className="notice warn">This device doesn&apos;t hold the agent&apos;s session key. Revoke and activate it again here.</div>}
               </>
@@ -482,6 +509,26 @@ export default function SettingsPage() {
         )}
         <Note k="identity" />
       </section>
+
+      {user?.isAdmin && (
+        <section className="panel" id="agent-id-fee-pool">
+          <h2>Agent ID CELO fee pool</h2>
+          <p className="sub">Emporos can use this pool to cover only the live-quoted CELO fee shortfall when a business activates auto-pay or registers its Agent ID. The lifetime subsidy cap is per business.</p>
+          {sponsorPoolLoading ? <p className="small muted">Loading pool…</p> : sponsorPoolError ? (
+            <div className="notice error">{sponsorPoolError}</div>
+          ) : sponsorPool?.configured ? (
+            <dl className="kv" style={{ marginTop: 10 }}>
+              <dt>Pool address</dt>
+              <dd className="mono"><a href={addressUrl(sponsorPool.address)} target="_blank" rel="noreferrer">{sponsorPool.address} ↗</a></dd>
+              <dt>Available</dt><dd>{sponsorPool.balanceCelo} CELO</dd>
+              <dt>Per-business cap</dt><dd>{sponsorPool.maxPerBusinessCelo} CELO</dd>
+            </dl>
+          ) : (
+            <p className="small muted">Pool signing is not configured. Add a dedicated pool wallet key as <code>AGENT_ID_SPONSOR_PRIVATE_KEY</code> in Vercel, then redeploy. The default lifetime cap is 0.05 CELO per business; adjust <code>AGENT_ID_SPONSOR_MAX_CELO</code> if needed. Never paste the private key into Emporos or share it in chat.</p>
+          )}
+          {sponsorPool?.configured && <p className="small muted" style={{ marginTop: 10 }}>Send CELO on Celo mainnet to the pool address above. Use a dedicated wallet and fund it only with the amount you are prepared to subsidize.</p>}
+        </section>
+      )}
 
       {user && (
         <section className="panel">

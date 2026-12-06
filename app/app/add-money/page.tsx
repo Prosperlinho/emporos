@@ -107,7 +107,7 @@ export default function AddMoneyPage() {
   }
 
   const naira = balances?.cngn != null ? Number(formatUnits(balances.cngn, balances.cngnDecimals ?? 6)) : null;
-  const fees = balances ? Number(formatUnits(balances.usdt, 6)) : null;
+  const fees = balances ? Number(formatUnits(balances.celo, 18)) : null;
 
   return (
     <>
@@ -159,7 +159,7 @@ export default function AddMoneyPage() {
           <section className="panel">
             <h2>Make a small first deposit</h2>
             <div className="notice warn">
-              Send only a small test amount first (up to ₦500 of cNGN), plus a small amount of USD₮ for network fees. Keep the rest elsewhere. A passkey check cannot prove on-chain signing before the first funded transaction.
+              Send only a small test amount first (up to ₦500 of cNGN). The Emporos CELO pool may cover the quoted first-transaction fee when configured; otherwise keep a small amount of CELO available. Keep the rest elsewhere. A passkey check cannot prove on-chain signing before the first funded transaction.
             </div>
             <p className="small muted">After it arrives, send up to ₦500 to another Celo wallet you control. Wait for that withdrawal to confirm before adding more.</p>
             <section className="panel" style={{ marginTop: 12 }}>
@@ -180,6 +180,7 @@ export default function AddMoneyPage() {
             title="Test your withdrawal"
             intro="Once the small test deposit arrives, send up to ₦500 of cNGN to another Celo wallet you control. A confirmed transfer verifies the first on-chain passkey action."
             testOnly
+            sponsorActivationFee
             onSuccessfulSend={confirmTestWithdrawal}
           />
         </>
@@ -194,7 +195,7 @@ export default function AddMoneyPage() {
               <button className="btn small" onClick={() => void refetch()}>Refresh</button>
             </div>
             <div className="small muted" style={{ marginTop: 6 }}>
-              Fee credit: {fees === null ? "…" : `$${fees.toFixed(2)}`}{fees !== null && fees < 0.3 ? " (add about $1 of USD₮ so payments can go through)" : ""}
+              Network fee balance: {fees === null ? "…" : `${fees.toFixed(5)} CELO`}
             </div>
           </section>
 
@@ -218,7 +219,7 @@ export default function AddMoneyPage() {
             <ul className="reasons">
               <li>Buy cNGN with naira from an exchange or app that supports cNGN on Celo, then send it to the account number above.</li>
               <li>Make sure the network is <strong>Celo</strong>. Money sent on another network won&apos;t arrive.</li>
-              <li>Also send about <strong>$1 of USD₮</strong> once. It covers network fees for many payments.</li>
+              <li>Keep a small amount of <strong>CELO</strong> available for network fees; the exact amount varies. USD₮ is only needed if you choose to swap it into cNGN.</li>
             </ul>
             <p className="small muted" style={{ marginTop: 10 }}>Paying in by bank transfer is coming.</p>
           </section>
