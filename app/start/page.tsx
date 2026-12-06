@@ -19,17 +19,13 @@ function nextPath(): string {
   return next.startsWith("/") && !next.startsWith("//") ? next : "/app";
 }
 
-function isSupplierSignup(): boolean {
-  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("type") === "supplier";
-}
-
 /** Let users choose buyer or supplier onboarding before collecting role-specific details. */
 export default function StartPage() {
   const { ready, configured, user, business, refreshUser, refreshBusiness, setBusiness } = useApp();
   const router = useRouter();
-  const [accountType, setAccountType] = useState<"buyer" | "supplier">(() => isSupplierSignup() ? "supplier" : "buyer");
+  const [accountType, setAccountType] = useState<"buyer" | "supplier">("buyer");
   const [personalBuyer, setPersonalBuyer] = useState(false);
-  const [roleSelected, setRoleSelected] = useState(isSupplierSignup);
+  const [roleSelected, setRoleSelected] = useState(false);
   const supplierSignup = accountType === "supplier";
   const flowSteps = supplierSignup ? [1, 3] : personalBuyer ? [2, 3] : [1, 2, 3];
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -39,6 +35,13 @@ export default function StartPage() {
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("type") === "supplier") {
+      setAccountType("supplier");
+      setRoleSelected(true);
+    }
+  }, []);
 
   useEffect(() => {
     if (ready && user && business && roleSelected && !supplierSignup) router.replace(nextPath());
@@ -173,10 +176,15 @@ export default function StartPage() {
             <div className="notice warn">This browser can&apos;t use fingerprint sign-in. Open Emporos in Chrome or Safari on your phone, or <Link href="/login">sign in another way</Link>.</div>
           )}
           {error && <div className="notice error">{error}</div>}
+          {supplierSignup && /already set up|use .*sign in/i.test(error) && (
+            <div className="notice warn">
+              This device may already have an Emporos passkey. <Link href="/login?next=%2Fstart%3Ftype%3Dsupplier">Sign in, then continue supplier setup</Link>.
+            </div>
+          )}
           <div className="row">
             <button type="button" className="btn" onClick={() => setStep(supplierSignup ? 1 : 2)} disabled={busy}>Back</button>
-            <button type="button" className="btn primary" style={{ flex: 1 }} disabled={busy || (!user && !passkeysSupported())} onClick={() => void finish()}>
-              {busy ? "One moment…" : supplierSignup ? user ? "Create supplier profile" : "Create account with fingerprint or Face ID" : personalBuyer ? user ? "Create personal buyer profile" : "Create personal buyer account" : user ? "Save and continue" : "Continue with fingerprint or Face ID"}
+            <button type="button" className="btn primary" style={{ flex: 1 }} disabled={!ready || busy || (!user && !passkeysSupported())} onClick={() => void finish()}>
+              {!ready || busy ? "One moment…" : supplierSignup ? user ? "Create supplier profile" : "Create account with fingerprint or Face ID" : personalBuyer ? user ? "Create personal buyer profile" : "Create personal buyer account" : user ? "Save and continue" : "Continue with fingerprint or Face ID"}
             </button>
           </div>
         </div>

@@ -77,7 +77,7 @@ export default function DocsPage() {
               <li>Secure your account with your phone&apos;s fingerprint or Face ID. There is no password.</li>
             </ol>
             <h3>Add money</h3>
-            <p>Open <b>Add money</b> to create your <b>Emporos balance</b>. That&apos;s where your money for supplies lives, protected by your fingerprint. Send naira (cNGN) to the account number shown, on the <b>Celo</b> network. Also send about $1 of USD₮ once; it pays network fees for many payments.</p>
+            <p>Open <b>Add money</b> to create your <b>Emporos balance</b>. Before showing its deposit address, Emporos asks your device to prove it can use the saved passkey. For a new balance, send only a small cNGN test amount first, then withdraw up to ₦500 to another Celo wallet you control. Wait for that withdrawal to confirm before adding more. Send only the fee credit needed for the test; transactions on Celo cannot be reversed.</p>
             <h3>Turn on auto-pay</h3>
             <p>Under <b>Account → Auto-pay</b>, tap <b>Turn on auto-pay</b>. You confirm twice with your fingerprint: once to lock in your weekly limit, and once to get your shop&apos;s public agent ID. After that, Emporos pays your <b>trusted suppliers</b> on its own, up to your limit.</p>
             <h3>Buying</h3>
@@ -101,7 +101,7 @@ export default function DocsPage() {
             <ol>
               <li>Go to <Link href="/supplier">Suppliers</Link> and sign in.</li>
               <li>Add your business name, location and a phone or email buyers can reach.</li>
-              <li>Under <b>Where you get paid</b>, tap <b>Create my payout account</b> (fingerprint or Face ID), or paste your own Celo wallet if you have one.</li>
+              <li>Under <b>Where you get paid</b>, create a payout account with fingerprint or Face ID, make a small test deposit, and confirm a withdrawal of up to ₦500 before listing it for payments. If you use your own Celo wallet, keep using that wallet&apos;s app to send funds.</li>
               <li>List each product: name, unit, price, delivery fee, how many you have in stock, how many days delivery takes, and which areas you deliver to (or &ldquo;nationwide&rdquo;).</li>
             </ol>
             <p>Shops&apos; agents see your listings straight away. Keep stock and prices up to date: an out-of-date price or stock count means you lose orders or get ruled out. You&apos;re paid in cNGN the moment an order is approved.</p>
@@ -225,6 +225,8 @@ export default function DocsPage() {
             <p>No. You sign in and approve payments with your fingerprint or Face ID. If you already use a crypto wallet, you can sign in with it under &ldquo;Other ways to sign in&rdquo;.</p>
             <h3>Can I buy without a shop?</h3>
             <p>Yes. Choose <b>I&apos;m buying for myself</b> during sign-up. You can set a weekly spend limit and enter the delivery area with each order.</p>
+            <h3>Why does Emporos ask for a test withdrawal?</h3>
+            <p>A passkey can be checked before funding, but the wallet&apos;s first on-chain action still needs a small funded transaction. A successful test withdrawal confirms the passkey can authorize an on-chain transfer before you add a larger balance. Keep funds elsewhere until it succeeds.</p>
             <h3>What is cNGN?</h3>
             <p>A stablecoin worth one Nigerian naira, on the Celo network. Payments in cNGN settle in seconds and cost very little.</p>
             <h3>How do I get cNGN into my balance?</h3>

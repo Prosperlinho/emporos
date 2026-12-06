@@ -9,6 +9,7 @@ import { IncomingPayments } from "@/components/IncomingPayments.tsx";
 import { SupplierGroups } from "@/components/SupplierGroups.tsx";
 import { WithdrawPanel } from "@/components/WithdrawPanel.tsx";
 import { errorText } from "@/components/ui.tsx";
+import { hasSavedAltanaCredential } from "@/lib/altana.ts";
 import { formatNaira, isNaira } from "@/lib/money.ts";
 import type { Product, Supplier } from "@/lib/types.ts";
 
@@ -24,6 +25,13 @@ export default function SupplierPortal() {
   const [editing, setEditing] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [creatingPayout, setCreatingPayout] = useState(false);
+  const [pendingPayoutWallet, setPendingPayoutWallet] = useState("");
+  const [payoutRecoveryVerified, setPayoutRecoveryVerified] = useState(false);
+  const [payoutReady, setPayoutReady] = useState(false);
+  const [copiedPayout, setCopiedPayout] = useState(false);
+  const [pendingPayoutLoaded, setPendingPayoutLoaded] = useState(false);
+  const [savedPayoutCredential, setSavedPayoutCredential] = useState<boolean | null>(null);
+  const pendingPayoutKey = user ? `emporos.supplier.pendingPayout.${user.id}` : "";
 
   const needsLogin = !user;
 
@@ -38,10 +46,43 @@ export default function SupplierPortal() {
 
   useEffect(() => { if (ready) load().catch((e) => setMsg({ text: errorText(e), error: true })); }, [ready, load]);
 
+  useEffect(() => {
+    if (!ready || !user) return;
+    try {
+      const saved = localStorage.getItem(pendingPayoutKey);
+      if (saved && isAddress(saved)) {
+        const walletAddress = getAddress(saved);
+        setPendingPayoutWallet(walletAddress);
+        setProfile((currentProfile) => ({ ...currentProfile, walletAddress }));
+      }
+    } catch {
+      setMsg({ text: "Couldn't restore the pending payout account. Do not send funds to an address from a previous setup until you confirm it here.", error: true });
+    } finally {
+      setPendingPayoutLoaded(true);
+    }
+  }, [ready, user, pendingPayoutKey]);
+
   const current = mine.find((s) => s.id === selected);
   useEffect(() => {
-    if (current) setProfile({ name: current.name, location: current.location, walletAddress: current.walletAddress, contact: current.contact ?? "" });
-  }, [current]);
+    if (!current?.walletAddress) {
+      setSavedPayoutCredential(null);
+      return;
+    }
+    setSavedPayoutCredential(hasSavedAltanaCredential(current.walletAddress));
+  }, [current?.walletAddress]);
+
+  useEffect(() => {
+    if (current && pendingPayoutLoaded && !pendingPayoutWallet) {
+      try {
+        const savedPending = localStorage.getItem(pendingPayoutKey);
+        if (savedPending && isAddress(savedPending)) return;
+      } catch {
+        setMsg({ text: "Couldn't check for a pending payout account. Verify the address before editing this profile.", error: true });
+        return;
+      }
+      setProfile({ name: current.name, location: current.location, walletAddress: current.walletAddress, contact: current.contact ?? "" });
+    }
+  }, [current, pendingPayoutKey, pendingPayoutLoaded, pendingPayoutWallet]);
 
   /** A fingerprint-protected payout account, so suppliers don't need to know what a wallet is. */
   async function createPayout() {
@@ -50,8 +91,22 @@ export default function SupplierPortal() {
     try {
       const { setUpAltanaWallet } = await import("@/lib/altana.ts");
       const walletAddress = await setUpAltanaWallet("Emporos supplier payout");
+      let savedPendingAddress = true;
+      try {
+        localStorage.setItem(pendingPayoutKey, walletAddress);
+      } catch {
+        savedPendingAddress = false;
+      }
+      setPendingPayoutWallet(walletAddress);
+      setPayoutRecoveryVerified(false);
+      setPayoutReady(false);
       setProfile((p) => ({ ...p, walletAddress }));
-      setMsg({ text: "Payout account created. Save your profile to keep it." });
+      setMsg({
+        text: savedPendingAddress
+          ? "Payout account created. Verify it and complete a small test withdrawal before saving it for incoming payments."
+          : "Payout account created, but this browser couldn't save its pending address. Keep this page open and complete the test withdrawal before leaving.",
+        ...(savedPendingAddress ? {} : { error: true }),
+      });
     } catch (e) {
       setMsg({ text: errorText(e), error: true });
     } finally {
@@ -63,6 +118,9 @@ export default function SupplierPortal() {
     e.preventDefault();
     try {
       if (!profile.name.trim()) throw new Error("Business name is required.");
+      if (pendingPayoutWallet && profile.walletAddress.toLowerCase() === pendingPayoutWallet.toLowerCase() && !payoutReady) {
+        throw new Error("Verify this payout account and complete its small test withdrawal before saving it for incoming payments.");
+      }
       if (profile.walletAddress && !isAddress(profile.walletAddress)) throw new Error("Wallet address is not valid.");
       const saved = await store.saveSupplier({
         ...(current ? { id: current.id } : {}),
@@ -72,12 +130,23 @@ export default function SupplierPortal() {
         currency: "cNGN",
         ...(profile.contact.trim() ? { contact: profile.contact.trim() } : {}),
       });
+      localStorage.removeItem(pendingPayoutKey);
+      setPendingPayoutWallet("");
+      setPayoutRecoveryVerified(false);
+      setPayoutReady(false);
       setSelected(saved.id);
       setMsg({ text: "Supplier profile saved." });
       await load();
     } catch (e) {
       setMsg({ text: errorText(e), error: true });
     }
+  }
+
+  async function copyPendingPayout() {
+    if (!pendingPayoutWallet) return;
+    await navigator.clipboard.writeText(pendingPayoutWallet).catch(() => undefined);
+    setCopiedPayout(true);
+    setTimeout(() => setCopiedPayout(false), 2000);
   }
 
   async function saveProduct(e: React.FormEvent) {
@@ -159,10 +228,37 @@ export default function SupplierPortal() {
             {mine.length > 1 && (
               <label className="field" style={{ marginTop: 14 }}>
                 <span>Business</span>
-                <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+                <select value={selected} disabled={Boolean(pendingPayoutWallet)} onChange={(e) => setSelected(e.target.value)}>
                   {mine.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </label>
+            )}
+
+            {pendingPayoutWallet && (
+              <section className="panel">
+                <h2>Verify your new payout account</h2>
+                <p className="sub">We won&apos;t save or publish this payout address until its passkey is verified and a small withdrawal confirms.</p>
+                {payoutRecoveryVerified && !payoutReady && (
+                  <div className="stack" style={{ marginTop: 10 }}>
+                    <div className="notice warn">Send only a small cNGN test deposit (up to ₦500) and a small amount of USD₮ for network fees. Keep the rest elsewhere until the withdrawal succeeds.</div>
+                    <div className="mono add-address">{pendingPayoutWallet}</div>
+                    <button className="btn block" onClick={() => void copyPendingPayout()}>{copiedPayout ? "Copied ✓" : "Copy test deposit address"}</button>
+                  </div>
+                )}
+                {payoutReady && <div className="notice ok">Test withdrawal confirmed. Save your supplier profile to publish this payout address.</div>}
+                <WithdrawPanel
+                  key={pendingPayoutWallet}
+                  wallet={pendingPayoutWallet as `0x${string}`}
+                  title="Test your payout withdrawal"
+                  intro="Verify the saved passkey first. Then, after a small test deposit arrives, withdraw up to ₦500 to a Celo wallet you control."
+                  requireRecoveryCheck
+                  onRecoveryVerified={(activated) => {
+                    setPayoutRecoveryVerified(true);
+                    if (activated) setPayoutReady(true);
+                  }}
+                  onSuccessfulSend={() => setPayoutReady(true)}
+                />
+              </section>
             )}
 
             <section className="panel">
@@ -178,7 +274,16 @@ export default function SupplierPortal() {
                 {profile.walletAddress ? (
                   <label className="field">
                     <span>Where you get paid</span>
-                    <input className="mono" value={profile.walletAddress} onChange={(e) => setProfile({ ...profile, walletAddress: e.target.value.trim() })} />
+                    <input className="mono" value={profile.walletAddress} readOnly={Boolean(pendingPayoutWallet && !payoutReady)} onChange={(e) => {
+                      const walletAddress = e.target.value.trim();
+                      setProfile({ ...profile, walletAddress });
+                      if (pendingPayoutWallet && walletAddress.toLowerCase() !== pendingPayoutWallet.toLowerCase()) {
+                        localStorage.removeItem(pendingPayoutKey);
+                        setPendingPayoutWallet("");
+                        setPayoutRecoveryVerified(false);
+                        setPayoutReady(false);
+                      }
+                    }} />
                   </label>
                 ) : (
                   <div className="field">
@@ -193,19 +298,30 @@ export default function SupplierPortal() {
                   </div>
                 )}
                 <label className="field"><span>Contact</span><input value={profile.contact} onChange={(e) => setProfile({ ...profile, contact: e.target.value })} placeholder="Phone or email for buyers" /></label>
-                <button className="btn primary block">Save profile</button>
+                <button className="btn primary block" disabled={Boolean(pendingPayoutWallet && !payoutReady)}>Save profile</button>
                 <p className="small muted">Payments to a wrong address can't be reversed.</p>
               </form>
             </section>
 
             {current && <IncomingPayments wallet={current.walletAddress} />}
             {current && <SupplierGroups />}
-            {current?.walletAddress && (
+            {current?.walletAddress && savedPayoutCredential && (
               <WithdrawPanel
+                key={current.walletAddress}
                 wallet={current.walletAddress as `0x${string}`}
                 title="Cash out"
                 intro="Send your earnings to your exchange account to turn them into naira in your bank. This works for payout accounts created here with your fingerprint; if you use your own wallet app, send from that app instead."
+                requireRecoveryCheck
               />
+            )}
+            {current?.walletAddress && savedPayoutCredential === false && (
+              <section className="panel">
+                <h2>Cash out</h2>
+                <p className="sub">This payout address wasn&apos;t created on this device with an Emporos passkey. For your security, Emporos can&apos;t sign withdrawals from it. Send from your wallet app instead.</p>
+              </section>
+            )}
+            {current?.walletAddress && savedPayoutCredential === null && (
+              <section className="panel"><h2>Cash out</h2><p className="sub">Checking payout-account recovery details…</p></section>
             )}
 
             {current && (

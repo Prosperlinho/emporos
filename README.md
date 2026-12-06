@@ -30,7 +30,9 @@ Small shops in Nigeria restock by phoning suppliers, comparing prices in their h
 5. Review and approve the purchase, or enable auto-pay within your limits. Payments use cNGN on Celo mainnet.
 6. Track delivery from the order receipt. The buyer and supplier can message while an order is in delivery.
 
-Suppliers can open **Sell to shops** at `/supplier` and choose **Create an account**. Supplier signup creates a supplier profile without requiring a buyer shop.
+For a new Emporos balance, verify the saved passkey first, send only a small test deposit, and confirm a withdrawal of up to ₦500 to a wallet you control before adding more. Keep larger funds elsewhere until that test succeeds. A test passkey check cannot prove on-chain signing before the first funded transaction.
+
+Suppliers can open **Sell to shops** at `/supplier` and choose **Create an account**. Supplier signup creates a supplier profile without requiring a buyer shop. For an Emporos passkey payout account, verify the passkey and confirm a small test withdrawal (up to ₦500) before relying on it for incoming payments; custom wallet withdrawals must be sent from that wallet's own app.
 
 ---
 

@@ -414,7 +414,7 @@ export default function SettingsPage() {
                   {useAltana && business?.altanaWallet && (
                     <>
                       <p className="small muted">
-                        Step 2: fund <span className="mono">{business.altanaWallet}</span> with cNGN to spend and a little USD₮ for fees, then activate.
+                        Step 2: open <Link href="/app/add-money">Money</Link> and verify recovery. If this wallet has not completed its first on-chain action, follow the small test-withdrawal steps before adding more.
                       </p>
                       <Balances address={business.altanaWallet as `0x${string}`} />
                     </>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatUnits } from "viem";
 import { useApp } from "@/components/AppContext.tsx";
-import { useBalances } from "@/components/hooks.ts";
+import { useBalances, useCeloPublicClient } from "@/components/hooks.ts";
 import { errorText } from "@/components/ui.tsx";
 import { WithdrawPanel } from "@/components/WithdrawPanel.tsx";
 
@@ -12,15 +12,41 @@ export default function AddMoneyPage() {
   const { business, store, setBusiness } = useApp();
   const address = business?.altanaWallet as `0x${string}` | undefined;
   const { data: balances, refetch } = useBalances(address);
+  const publicClient = useCeloPublicClient();
   const [qr, setQr] = useState("");
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [recoveryVerified, setRecoveryVerified] = useState(false);
+  const [walletActivated, setWalletActivated] = useState(false);
+  const [walletCheckLoaded, setWalletCheckLoaded] = useState(false);
+  const [walletCheckError, setWalletCheckError] = useState("");
 
   useEffect(() => {
     if (!address) return;
     void import("qrcode").then((QR) => QR.toDataURL(address, { margin: 1, width: 220 })).then(setQr, () => setQr(""));
   }, [address]);
+
+  useEffect(() => {
+    setRecoveryVerified(false);
+    setWalletCheckLoaded(false);
+    setWalletActivated(false);
+    setWalletCheckError("");
+    if (!address || !publicClient) {
+      if (address) setWalletCheckError("Can't check this wallet's on-chain activation right now. Reconnect or refresh before adding funds.");
+      setWalletCheckLoaded(true);
+      return;
+    }
+    let active = true;
+    void publicClient.getCode({ address }).then((code) => {
+      if (active) setWalletActivated(Boolean(code && code !== "0x"));
+    }).catch(() => {
+      if (active) setWalletCheckError("Couldn't verify this wallet's on-chain activation. Refresh before adding funds.");
+    }).finally(() => {
+      if (active) setWalletCheckLoaded(true);
+    });
+    return () => { active = false; };
+  }, [address, publicClient]);
 
   async function createBalance() {
     if (!business) return;
@@ -45,6 +71,41 @@ export default function AddMoneyPage() {
     setTimeout(() => setCopied(false), 2000);
   }
 
+  async function verifyRecovery() {
+    if (!address) return;
+    setBusy(true);
+    setMessage({ text: "Verify the passkey saved for this balance…" });
+    try {
+      const { verifyAltanaRecovery } = await import("@/lib/altana.ts");
+      await verifyAltanaRecovery(address);
+      setRecoveryVerified(true);
+      setMessage({ text: "Passkey verified. Start with only a small test transfer." });
+    } catch (e) {
+      setMessage({ text: errorText(e), error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function confirmTestWithdrawal() {
+    setWalletActivated(true);
+    setMessage({ text: "Test withdrawal confirmed. You can now use this balance normally." });
+  }
+
+  async function refreshWalletActivation() {
+    if (!address || !publicClient) return;
+    setWalletCheckLoaded(false);
+    setWalletCheckError("");
+    try {
+      const code = await publicClient.getCode({ address });
+      setWalletActivated(Boolean(code && code !== "0x"));
+    } catch {
+      setWalletCheckError("Couldn't verify this wallet's on-chain activation. Refresh and try again.");
+    } finally {
+      setWalletCheckLoaded(true);
+    }
+  }
+
   const naira = balances?.cngn != null ? Number(formatUnits(balances.cngn, balances.cngnDecimals ?? 6)) : null;
   const fees = balances ? Number(formatUnits(balances.usdt, 6)) : null;
 
@@ -65,6 +126,63 @@ export default function AddMoneyPage() {
             {busy ? "One moment…" : "Create my Emporos balance"}
           </button>
         </section>
+      ) : !walletCheckLoaded ? (
+        <section className="panel"><p className="sub">Checking your wallet recovery status…</p></section>
+      ) : !recoveryVerified ? (
+        <>
+          <section className="panel">
+            <h2>Check recovery before funding</h2>
+            <p className="sub">First verify that this device can use the passkey saved for this exact balance. We won&apos;t show the deposit address until that check passes.</p>
+            {walletCheckError && <div className="notice warn">{walletCheckError}</div>}
+            <button className="btn primary block" disabled={busy || Boolean(walletCheckError)} onClick={() => void verifyRecovery()}>
+              {busy ? "Checking passkey…" : "Verify my passkey"}
+            </button>
+            {walletCheckError && <button className="btn block" onClick={() => void refreshWalletActivation()}>Check wallet status again</button>}
+          </section>
+          {balances && ((balances.cngn ?? 0n) > 0n || balances.usdt > 0n) && (
+            <WithdrawPanel wallet={address} />
+          )}
+        </>
+      ) : walletCheckError ? (
+        <>
+          <section className="panel">
+            <h2>Wallet status not confirmed</h2>
+            <div className="notice warn">{walletCheckError}</div>
+            <button className="btn block" onClick={() => void refreshWalletActivation()}>Check wallet status again</button>
+          </section>
+          {balances && ((balances.cngn ?? 0n) > 0n || balances.usdt > 0n) && (
+            <WithdrawPanel wallet={address} />
+          )}
+        </>
+      ) : !walletActivated ? (
+        <>
+          <section className="panel">
+            <h2>Make a small first deposit</h2>
+            <div className="notice warn">
+              Send only a small test amount first (up to ₦500 of cNGN), plus a small amount of USD₮ for network fees. Keep the rest elsewhere. A passkey check cannot prove on-chain signing before the first funded transaction.
+            </div>
+            <p className="small muted">After it arrives, send up to ₦500 to another Celo wallet you control. Wait for that withdrawal to confirm before adding more.</p>
+            <section className="panel" style={{ marginTop: 12 }}>
+              <h2>Test deposit address</h2>
+              <p className="sub">Use Celo network only. Do not send your full balance here yet.</p>
+              <div className="add-money">
+                {qr ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={qr} alt="QR code of your Emporos test deposit address" width={220} height={220} />
+                ) : null}
+                <div className="mono add-address">{address}</div>
+                <button className="btn block" onClick={() => void copy()}>{copied ? "Copied ✓" : "Copy test address"}</button>
+              </div>
+            </section>
+          </section>
+          <WithdrawPanel
+            wallet={address}
+            title="Test your withdrawal"
+            intro="Once the small test deposit arrives, send up to ₦500 of cNGN to another Celo wallet you control. A confirmed transfer verifies the first on-chain passkey action."
+            testOnly
+            onSuccessfulSend={confirmTestWithdrawal}
+          />
+        </>
       ) : (
         <>
           <section className="panel accent">
@@ -92,6 +210,8 @@ export default function AddMoneyPage() {
               <button className="btn primary block" onClick={() => void copy()}>{copied ? "Copied ✓" : "Copy account number"}</button>
             </div>
           </section>
+
+          <div className="notice ok">This wallet has completed its first on-chain action. The passkey was also checked on this device.</div>
 
           <section className="panel">
             <h2>Where to get cNGN</h2>

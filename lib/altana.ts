@@ -9,12 +9,13 @@
 //  • Revoking is one on-chain transaction; funds stay in the owner's Altana wallet.
 //
 // The SDK is loaded on demand so it never weighs on pages that don't use it.
-import { encodeFunctionData, erc20Abi, getAddress, type Hex } from "viem";
+import { bytesToHex, encodeFunctionData, erc20Abi, getAddress, hexToBytes, type Hex } from "viem";
 import type { PasskeyCredential } from "@altananetwork/sdk";
 import { ATTRIBUTION_CODE, CNGN_ADDRESS, USDT_ADDRESS } from "./chain/config.ts";
 import { PaymentError } from "./chain/tx.ts";
 import { encodeEscrow, ESCROW_ADDRESS, openCalls } from "./escrow/index.ts";
 import { koboToTokenUnits, toKobo } from "./money.ts";
+import { derP256SignatureToRaw } from "./passkey-signature.ts";
 import type { AgentPolicy } from "./types.ts";
 
 const CNGN_DECIMALS = 6; // verified on-chain for 0xF6829D…271a4f
@@ -100,6 +101,110 @@ function storedCredential(walletAddress: string): PasskeyCredential | null {
     return null;
   }
   return null;
+}
+
+export function hasSavedAltanaCredential(walletAddress: string): boolean {
+  try {
+    return storedCredential(getAddress(walletAddress))?.kind === "webauthn";
+  } catch {
+    return false;
+  }
+}
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function arrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new ArrayBuffer(bytes.length);
+  new Uint8Array(copy).set(bytes);
+  return copy;
+}
+
+function decodeBase64Url(value: string): Uint8Array {
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(base64 + "=".repeat((4 - base64.length % 4) % 4));
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+/** Verify the saved recovery credential with a real WebAuthn assertion before showing deposit details. */
+export async function verifyAltanaRecovery(walletAddress: string): Promise<void> {
+  const expectedAddress = getAddress(walletAddress);
+  let credential = storedCredential(expectedAddress);
+  if (!credential) {
+    const c = await client();
+    let recovered: Awaited<ReturnType<typeof c.recoverFromPasskey>>;
+    try {
+      recovered = await c.recoverFromPasskey();
+    } catch (error) {
+      throw friendly(error);
+    }
+    if (getAddress(recovered.address) !== expectedAddress) throw new Error("That passkey belongs to a different Emporos balance.");
+    credential = recovered.signer.credential;
+    saveCredential(expectedAddress, credential);
+  }
+  if (credential.kind !== "webauthn") throw new Error("This balance does not have a browser passkey recovery credential. Do not fund it.");
+
+  const rpId = credential.rpId ?? window.location.hostname;
+  const challenge = crypto.getRandomValues(new Uint8Array(32));
+  let assertion: Credential | null;
+  try {
+    assertion = await navigator.credentials.get({
+      publicKey: {
+        challenge: arrayBuffer(challenge),
+        rpId,
+        allowCredentials: [{ type: "public-key", id: arrayBuffer(decodeBase64Url(credential.id)) }],
+        userVerification: "required",
+        timeout: 60_000,
+      },
+    });
+  } catch (error) {
+    throw friendly(error);
+  }
+  if (!assertion || assertion.type !== "public-key") {
+    throw new Error("Passkey verification was cancelled or this device could not verify the saved credential.");
+  }
+
+  const rawResponse = (assertion as PublicKeyCredential).response;
+  if (!("signature" in rawResponse) || !("authenticatorData" in rawResponse)) {
+    throw new Error("The device returned an invalid passkey response. Do not fund this balance.");
+  }
+  const response = rawResponse as AuthenticatorAssertionResponse;
+  if (!response.userHandle || response.userHandle.byteLength !== 20 || getAddress(bytesToHex(new Uint8Array(response.userHandle))) !== expectedAddress) {
+    throw new Error("This passkey is not linked to the saved balance address. Do not fund this balance.");
+  }
+  const clientData = JSON.parse(new TextDecoder().decode(response.clientDataJSON)) as { type?: string; challenge?: string; origin?: string };
+  if (assertion.id !== credential.id || clientData.type !== "webauthn.get" || clientData.challenge !== base64Url(challenge) || clientData.origin !== window.location.origin) {
+    throw new Error("The passkey response did not match this wallet and website. Do not fund this balance.");
+  }
+
+  const authenticatorData = new Uint8Array(response.authenticatorData);
+  if (authenticatorData.length < 37 || (authenticatorData[32]! & 0x05) !== 0x05) {
+    throw new Error("The passkey did not confirm user verification. Do not fund this balance.");
+  }
+  const rpIdHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rpId)));
+  if (rpIdHash.some((byte, index) => byte !== authenticatorData[index])) {
+    throw new Error("This passkey was created for a different website. Do not fund this balance.");
+  }
+
+  const clientDataHash = new Uint8Array(await crypto.subtle.digest("SHA-256", response.clientDataJSON));
+  const signedData = new Uint8Array(authenticatorData.length + clientDataHash.length);
+  signedData.set(authenticatorData);
+  signedData.set(clientDataHash, authenticatorData.length);
+  const publicKeyBytes = hexToBytes(credential.publicKey);
+  const publicKey = new Uint8Array(65);
+  publicKey[0] = 0x04;
+  publicKey.set(publicKeyBytes, 1);
+  const cryptoKey = await crypto.subtle.importKey("raw", publicKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+  const valid = await crypto.subtle.verify(
+    { name: "ECDSA", hash: "SHA-256" },
+    cryptoKey,
+    arrayBuffer(derP256SignatureToRaw(response.signature)),
+    arrayBuffer(signedData),
+  );
+  if (!valid) throw new Error("This device could not verify the wallet's saved passkey. Do not fund this balance.");
 }
 
 /** Create a passkey wallet and persist its public recovery handle before it is funded. */
