@@ -243,8 +243,12 @@ export default function SettingsPage() {
       say("agent", "Follow your device's passkey prompt…");
       const { setUpAltanaWallet } = await import("@/lib/altana.ts");
       const altanaWallet = await setUpAltanaWallet();
-      setBusiness(await store.saveBusiness({ ...business, altanaWallet }));
-      say("agent", "Your Emporos balance is ready. Add money, then turn on auto-pay.");
+      try {
+        setBusiness(await store.saveBusiness({ ...business, altanaWallet }));
+        say("agent", "Your Emporos balance is ready. Add money, then turn on auto-pay.");
+      } catch (saveError) {
+        say("agent", `Wallet ${altanaWallet} was created, but saving it failed. DO NOT create another wallet. Copy this address and contact support: ${altanaWallet}. (${errorText(saveError)})`, true);
+      }
     } catch (e) {
       say("agent", errorText(e), true);
     } finally {

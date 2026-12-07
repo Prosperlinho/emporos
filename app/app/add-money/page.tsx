@@ -21,6 +21,7 @@ export default function AddMoneyPage() {
   const [walletActivated, setWalletActivated] = useState(false);
   const [walletCheckLoaded, setWalletCheckLoaded] = useState(false);
   const [walletCheckError, setWalletCheckError] = useState("");
+  const [pendingSaveAddress, setPendingSaveAddress] = useState<`0x${string}` | null>(null);
 
   useEffect(() => {
     if (!address) return;
@@ -48,15 +49,34 @@ export default function AddMoneyPage() {
     return () => { active = false; };
   }, [address, publicClient]);
 
+  async function saveWalletAddress(altanaWallet: `0x${string}`) {
+    if (!business) throw new Error("Save your business profile first.");
+    setBusiness(await store.saveBusiness({ ...business, altanaWallet }));
+    setPendingSaveAddress(null);
+  }
+
   async function createBalance() {
     if (!business) return;
+    if (pendingSaveAddress) {
+      setMessage({ text: "A wallet was already created. Do not create another wallet. Use 'Save this wallet address' below.", error: true });
+      return;
+    }
     setBusy(true);
     setMessage({ text: "Follow your phone's fingerprint or Face ID prompt…" });
     try {
       const { setUpAltanaWallet } = await import("@/lib/altana.ts");
       const altanaWallet = await setUpAltanaWallet();
-      setBusiness(await store.saveBusiness({ ...business, altanaWallet }));
-      setMessage({ text: "Your Emporos balance is ready." });
+      try {
+        await saveWalletAddress(altanaWallet);
+        setMessage({ text: "Your Emporos balance is ready. Verify the passkey before funding." });
+      } catch (saveError) {
+        // Critical: wallet exists on Altana and credential is saved locally, but DB save failed.
+        setPendingSaveAddress(altanaWallet);
+        setMessage({
+          text: `Wallet ${altanaWallet} was created, but saving it to your account failed. DO NOT create another wallet. Tap "Save this wallet address" to retry. (${errorText(saveError)})`,
+          error: true,
+        });
+      }
     } catch (e) {
       setMessage({ text: errorText(e), error: true });
     } finally {
@@ -122,9 +142,19 @@ export default function AddMoneyPage() {
         <section className="panel">
           <h2>Create your Emporos balance</h2>
           <p className="sub">It takes a few seconds and is protected by your fingerprint or Face ID. Your passkey confirms transfers; auto-pay gets a separate, limited session key. No seed phrase to write down.</p>
-          <button className="btn primary block" disabled={busy || !business} onClick={() => void createBalance()}>
-            {busy ? "One moment…" : "Create my Emporos balance"}
+          <button className="btn primary block" disabled={busy || !business || Boolean(pendingSaveAddress)} onClick={() => void createBalance()}>
+            {busy ? "One moment..." : "Create my Emporos balance"}
           </button>
+          {pendingSaveAddress && (
+            <button className="btn block" style={{ marginTop: 8 }} disabled={busy || !business} onClick={() => void (async () => {
+              setBusy(true);
+              try { await saveWalletAddress(pendingSaveAddress); setMessage({ text: "Wallet address saved. Verify the passkey before funding." }); }
+              catch (e) { setMessage({ text: `Save failed. Do NOT create another wallet. (${errorText(e)})`, error: true }); }
+              finally { setBusy(false); }
+            })()}>
+              Save this wallet address
+            </button>
+          )}
         </section>
       ) : !walletCheckLoaded ? (
         <section className="panel"><p className="sub">Checking your wallet recovery status…</p></section>
