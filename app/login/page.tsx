@@ -36,7 +36,12 @@ export default function LoginPage() {
   const next = requestedNext ?? (user?.accountType === "supplier" ? "/supplier" : "/app");
 
   useEffect(() => {
-    if (ready && user) {
+    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const forceStay = params?.get("stay") === "1";
+    const hasExplicitNext = Boolean(params?.get("next"));
+    // Only auto-redirect when arriving with an explicit next target.
+    // Otherwise show the signed-in state so users can sign out/switch accounts.
+    if (ready && user && !forceStay && hasExplicitNext) {
       router.replace(next.startsWith("/") && !next.startsWith("//") ? next : "/app");
     }
   }, [ready, user, router, next]);
@@ -101,8 +106,13 @@ export default function LoginPage() {
       <section className="panel accent" style={{ marginTop: 24 }}>
         <h1 style={{ fontSize: 26, letterSpacing: -0.8 }}>Sign in</h1>
         {!ready ? (
-          <p className="muted">Loading…</p>
-        ) : !configured ? (
+          <p className="muted">Loading...</p>
+        ) : user ? (
+          <div className="stack">
+            <p className="muted">You're already signed in.</p>
+            <Link className="btn primary block" href={next.startsWith("/") && !next.startsWith("//") ? next : "/app"}>Continue</Link>
+            <button className="btn block" type="button" onClick={() => void run(async () => { await post("logout"); await refreshUser(); router.replace("/login?stay=1"); })}>Sign out</button>
+          </div>        ) : !configured ? (
           <>
             <p className="muted">Shop accounts are temporarily unavailable. Please try again later.</p>
           </>
