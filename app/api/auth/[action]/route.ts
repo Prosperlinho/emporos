@@ -54,14 +54,31 @@ async function walletLogin(request: Request) {
   const host = new URL(request.url).host;
   const parsed = parseSiweMessage(message);
   if (!parsed.address) throw new HttpError(400, "Invalid sign-in message.");
+  if (parsed.domain !== host) throw new HttpError(400, "Sign-in domain mismatch. Refresh and try again.");
+  if (parsed.nonce !== nonce) throw new HttpError(400, "Sign-in expired. Try again.");
 
   const client = createPublicClient({ chain: celo, transport: http(process.env.NEXT_PUBLIC_CELO_RPC_URL || undefined) });
-  const valid = await client.verifySiweMessage({
-    message,
-    signature: signature as `0x${string}`,
-    domain: host,
-    nonce,
-  });
+  let valid = false;
+  try {
+    valid = await client.verifySiweMessage({
+      message,
+      signature: signature as `0x${string}`,
+      domain: host,
+      nonce,
+    });
+  } catch {
+    // Fallback for plain EOA signatures if SIWE RPC verification is unavailable.
+    try {
+      const { verifyMessage } = await import("viem");
+      valid = await verifyMessage({
+        address: getAddress(parsed.address),
+        message,
+        signature: signature as `0x${string}`,
+      });
+    } catch {
+      valid = false;
+    }
+  }
   if (!valid) throw new HttpError(401, "Signature check failed.");
 
   await startSession(await userByWallet(getAddress(parsed.address)), "wallet");
