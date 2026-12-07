@@ -15,7 +15,7 @@ export function WithdrawPanel({
   title = "Send money out",
   intro,
   testOnly = false,
-  sponsorActivationFee = false,
+  sponsorActivationFee = true,
   requireRecoveryCheck = false,
   onRecoveryVerified,
   onSuccessfulSend,
@@ -24,6 +24,7 @@ export function WithdrawPanel({
   title?: string;
   intro?: string;
   testOnly?: boolean;
+  /** When true (default), request a CELO gas-fee top-up from the Emporos pool if needed. */
   sponsorActivationFee?: boolean;
   requireRecoveryCheck?: boolean;
   onRecoveryVerified?: (walletActivated: boolean) => void;

@@ -14,14 +14,15 @@ type SponsorConfig = {
 };
 
 function maxSponsorWei(): bigint {
-  const maxCelo = process.env.AGENT_ID_SPONSOR_MAX_CELO?.trim() || "0.05";
+  // Default covers several CELO mainnet actions (activate + agent ID + a few withdrawals).
+  const maxCelo = process.env.AGENT_ID_SPONSOR_MAX_CELO?.trim() || "0.2";
   let maxWei: bigint;
   try {
     maxWei = parseEther(maxCelo);
   } catch {
-    throw new HttpError(503, "The Agent ID CELO pool limit is invalid. Check AGENT_ID_SPONSOR_MAX_CELO.");
+    throw new HttpError(503, "The CELO fee pool limit is invalid. Check AGENT_ID_SPONSOR_MAX_CELO.");
   }
-  if (maxWei <= 0n) throw new HttpError(503, "The Agent ID CELO pool limit must be greater than zero.");
+  if (maxWei <= 0n) throw new HttpError(503, "The CELO fee pool limit must be greater than zero.");
   return maxWei;
 }
 
@@ -85,7 +86,7 @@ export async function sponsorAgentIdFee(user: SessionUser, input: unknown) {
   if (amountWei === 0n) return { funded: false, covered: true, balanceWei: balanceWei.toString() };
 
   const config = sponsorConfig();
-  if (!config) throw new HttpError(503, "The Emporos CELO fee pool is not configured yet.");
+  if (!config) throw new HttpError(503, "The Emporos CELO fee pool is not configured yet. Ask the Emporos admin to configure AGENT_ID_SPONSOR_PRIVATE_KEY.");
   try {
     requireAttribution();
   } catch {
@@ -97,32 +98,57 @@ export async function sponsorAgentIdFee(user: SessionUser, input: unknown) {
     from agent_id_sponsor_claims
     where business_id = ${business.id} or user_id = ${user.id}
     limit 1`;
-  const alreadySponsoredWei = existing ? BigInt(String(existing.amount_wei)) : 0n;
-  if (existing && existing.status !== "confirmed") {
-    const tx = existing.transaction_hash ? ` Check ${existing.transaction_hash} on Celoscan before doing anything else.` : "";
-    throw new HttpError(409, `A previous CELO pool transfer needs review and will not be repeated.${tx}`);
+  const existingHash = existing?.transaction_hash ? String(existing.transaction_hash) : "";
+  const existingStatus = existing ? String(existing.status) : "";
+
+  // Safety: if a tx hash exists, never auto-retry (it may already be on-chain/pending).
+  if (existing && existingStatus !== "confirmed" && existingHash) {
+    throw new HttpError(409, `A previous CELO pool transfer needs review and will not be repeated. Check ${existingHash} on Celoscan before doing anything else.`);
   }
-  if (existing && String(existing.recipient).toLowerCase() !== recipient.toLowerCase()) {
+  // If a previous attempt failed before broadcast (no tx hash), clear it so the user can retry.
+  if (existing && existingStatus !== "confirmed" && !existingHash) {
+    await sql`
+      update agent_id_sponsor_claims
+      set status = 'failed', transaction_hash = null, updated_at = now()
+      where business_id = ${business.id} and status <> 'confirmed' and (transaction_hash is null or transaction_hash = '')`;
+  }
+
+  const [fresh] = await sql`
+    select amount_wei, status, transaction_hash, recipient
+    from agent_id_sponsor_claims
+    where business_id = ${business.id} or user_id = ${user.id}
+    limit 1`;
+  const alreadySponsoredWei = fresh && String(fresh.status) === "confirmed" ? BigInt(String(fresh.amount_wei)) : 0n;
+  if (fresh && String(fresh.status) === "confirmed" && String(fresh.recipient).toLowerCase() !== recipient.toLowerCase()) {
     throw new HttpError(409, "This business has already used its CELO pool allowance for a different wallet.");
   }
   if (!isWithinSponsorCap(alreadySponsoredWei, amountWei, config.maxWei)) {
     throw new HttpError(409, `This account's CELO pool allowance is exhausted. The per-business cap is ${formatEther(config.maxWei)} CELO.`);
   }
 
+  // Reserve. Allow: first claim, confirmed top-up for same recipient within cap,
+  // or retry of a no-hash failed/pending row (nothing was broadcast).
   const [reserved] = await sql`
     insert into agent_id_sponsor_claims (business_id, user_id, recipient, amount_wei, status)
     values (${business.id}, ${user.id}, ${recipient}, ${amountWei.toString()}, 'pending')
     on conflict (business_id) do update
-      set amount_wei = agent_id_sponsor_claims.amount_wei + excluded.amount_wei,
+      set amount_wei = case
+            when agent_id_sponsor_claims.status = 'confirmed' then agent_id_sponsor_claims.amount_wei + excluded.amount_wei
+            else excluded.amount_wei
+          end,
+          recipient = excluded.recipient,
           status = 'pending',
           transaction_hash = null,
           updated_at = now()
-      where agent_id_sponsor_claims.status = 'confirmed'
-        and agent_id_sponsor_claims.recipient = excluded.recipient
-        and agent_id_sponsor_claims.amount_wei + excluded.amount_wei <= ${config.maxWei.toString()}::numeric
+      where (
+          (agent_id_sponsor_claims.status = 'confirmed' and agent_id_sponsor_claims.recipient = excluded.recipient
+            and agent_id_sponsor_claims.amount_wei + excluded.amount_wei <= ${config.maxWei.toString()}::numeric)
+          or (agent_id_sponsor_claims.status <> 'confirmed' and (agent_id_sponsor_claims.transaction_hash is null or agent_id_sponsor_claims.transaction_hash = '')
+            and excluded.amount_wei <= ${config.maxWei.toString()}::numeric)
+        )
     returning business_id`;
   if (!reserved) {
-    throw new HttpError(409, "The CELO pool allowance was already claimed or reached its cap. Refresh the page and check the wallet balance.");
+    throw new HttpError(409, "The CELO pool allowance could not be reserved. If a previous transfer is pending on-chain, check it on Celoscan; otherwise refresh and try again.");
   }
 
   const signer = createWalletClient({
@@ -155,6 +181,6 @@ export async function sponsorAgentIdFee(user: SessionUser, input: unknown) {
     if (hash) {
       throw new HttpError(502, `The CELO transfer was sent but is not confirmed yet (${hash}). Do not retry; check it on Celoscan first.`);
     }
-    throw new HttpError(502, "The CELO pool transfer failed. It has been locked against automatic retry for safety; contact the Emporos admin.");
+    throw new HttpError(502, "The CELO pool transfer failed. It can be retried safely (no transaction was broadcast).");
   }
 }

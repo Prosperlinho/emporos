@@ -10,10 +10,11 @@ import { useApp } from "@/components/AppContext.tsx";
 import { Balances } from "@/components/Balances.tsx";
 
 const NAV = [
-  { href: "/app", label: "Buy", icon: "✦" },
-  { href: "/app/orders", label: "Orders", icon: "☰" },
-  { href: "/app/suppliers", label: "Suppliers", icon: "⌂" },
-  { href: "/app/settings", label: "Account", icon: "⚙" },
+  { href: "/app", label: "Buy", icon: "🛒" },
+  { href: "/app/orders", label: "Orders", icon: "📦" },
+  { href: "/app/suppliers", label: "Suppliers", icon: "🏪" },
+  { href: "/supplier", label: "Sell", icon: "💰" },
+  { href: "/app/settings", label: "Account", icon: "⚙️" },
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -26,8 +27,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     if (!user) router.replace("/login");
-    else if (businessLoaded && !business && user.accountType === "supplier") router.replace("/supplier");
-    else if (businessLoaded && !business) router.replace("/start");
+    // Don't gatekeep: a user may buy or sell from one portal.
+    // Only require business setup for buyer-style accounts with no profile yet.
+    else if (businessLoaded && !business && user.accountType !== "supplier") router.replace("/start");
   }, [ready, user, router, pathname, business, businessLoaded]);
 
   const active = (href: string) => (href === "/app" ? pathname === "/app" : pathname.startsWith(href));

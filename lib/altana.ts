@@ -41,6 +41,17 @@ function requireCngn() {
 
 function friendly(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
+  const invalidUserHandle = /Passkey userHandle is (\d+) bytes \(got 0x[0-9a-f]+\), expected 20 \(an Ethereum address\)/i.exec(message);
+  if (invalidUserHandle) {
+    if (Number(invalidUserHandle[1]) === 16) {
+      return new Error(
+        "That was your Emporos sign-in passkey, not the passkey for your Emporos balance. Choose the passkey you created when setting up the balance. Keep funds elsewhere until that balance passkey verifies.",
+      );
+    }
+    return new Error(
+      "The selected passkey is not linked to an Emporos balance wallet. Choose the passkey you created when setting up the balance. Keep funds elsewhere until it verifies.",
+    );
+  }
   const missingKeyStore = /Picked passkey resolves to wallet (0x[0-9a-f]{40}), but that wallet has no keys registered in KeyStore yet/i.exec(message);
   if (missingKeyStore) {
     return new Error(
@@ -172,8 +183,13 @@ export async function verifyAltanaRecovery(walletAddress: string): Promise<void>
     throw new Error("The device returned an invalid passkey response. Do not fund this balance.");
   }
   const response = rawResponse as AuthenticatorAssertionResponse;
-  if (!response.userHandle || response.userHandle.byteLength !== 20 || getAddress(bytesToHex(new Uint8Array(response.userHandle))) !== expectedAddress) {
-    throw new Error("This passkey is not linked to the saved balance address. Do not fund this balance.");
+  if (!response.userHandle) throw new Error("This passkey did not return a wallet identifier. Do not fund this balance.");
+  if (response.userHandle.byteLength === 16) {
+    throw new Error("That was your Emporos sign-in passkey, not the passkey for your Emporos balance. Choose the passkey you created when setting up the balance. Keep funds elsewhere until that balance passkey verifies.");
+  }
+  if (response.userHandle.byteLength !== 20) throw new Error("This passkey is not linked to an Emporos balance wallet. Do not fund this balance.");
+  if (getAddress(bytesToHex(new Uint8Array(response.userHandle))) !== expectedAddress) {
+    throw new Error("This passkey belongs to a different Emporos balance. Do not fund this balance.");
   }
   const clientData = JSON.parse(new TextDecoder().decode(response.clientDataJSON)) as { type?: string; challenge?: string; origin?: string };
   if (assertion.id !== credential.id || clientData.type !== "webauthn.get" || clientData.challenge !== base64Url(challenge) || clientData.origin !== window.location.origin) {
@@ -507,16 +523,29 @@ export async function sendFromAltana(walletAddress: string, token: `0x${string}`
     const s = await sdk();
     const call = { to: token, value: 0n, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [getAddress(to), amount] }) };
     if (sponsorFee) {
-      const quote = await c.quoteExecute({
-        wallet: admin,
-        signer: admin.signer,
-        calls: call,
-        feeToken: s.NATIVE_TOKEN,
-      });
-      if (quote.feeToken?.toLowerCase() !== s.NATIVE_TOKEN.toLowerCase()) {
-        throw new Error("Altana did not return a CELO fee quote. Nothing was sent.");
+      try {
+        const quote = await c.quoteExecute({
+          wallet: admin,
+          signer: admin.signer,
+          calls: call,
+          feeToken: s.NATIVE_TOKEN,
+        });
+        if (quote.feeToken?.toLowerCase() !== s.NATIVE_TOKEN.toLowerCase()) {
+          throw new Error("Altana did not return a CELO fee quote. Nothing was sent.");
+        }
+        await sponsorCeloShortfall(quote.fee + quote.value);
+      } catch (sponsorError) {
+        // If the wallet already has enough CELO, or the pool isn't applicable (e.g. supplier payout),
+        // continue and let the actual execution decide. Only surface a clear error when it truly can't proceed.
+        const msg = sponsorError instanceof Error ? sponsorError.message : String(sponsorError);
+        const maybeHasGas = /pool is not configured|allowance|Create and save your Emporos balance|not funded/i.test(msg);
+        if (!maybeHasGas) {
+          // For other errors, still try execution - it may work if gas is already present.
+          console.warn("[altana] fee sponsorship skipped:", msg);
+        } else {
+          console.warn("[altana] fee sponsorship unavailable:", msg);
+        }
       }
-      await sponsorCeloShortfall(quote.fee + quote.value);
     }
     result = await c.execute({
       wallet: admin,
