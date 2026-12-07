@@ -535,15 +535,14 @@ export async function sendFromAltana(walletAddress: string, token: `0x${string}`
         }
         await sponsorCeloShortfall(quote.fee + quote.value);
       } catch (sponsorError) {
-        // If the wallet already has enough CELO, or the pool isn't applicable (e.g. supplier payout),
-        // continue and let the actual execution decide. Only surface a clear error when it truly can't proceed.
         const msg = sponsorError instanceof Error ? sponsorError.message : String(sponsorError);
-        const maybeHasGas = /pool is not configured|allowance|Create and save your Emporos balance|not funded/i.test(msg);
-        if (!maybeHasGas) {
-          // For other errors, still try execution - it may work if gas is already present.
-          console.warn("[altana] fee sponsorship skipped:", msg);
-        } else {
+        // No business-linked wallet means this isn't the sponsored buyer-wallet path (e.g. supplier payout).
+        const notSponsoredPath = /Create and save your Emporos balance before requesting a CELO fee top-up/i.test(msg);
+        if (notSponsoredPath) {
           console.warn("[altana] fee sponsorship unavailable:", msg);
+        } else {
+          // Surface the real pool error (not configured / cap / etc.) instead of a generic "needs CELO" failure.
+          throw new Error(msg);
         }
       }
     }
