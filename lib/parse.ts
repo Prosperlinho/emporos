@@ -94,8 +94,26 @@ function findQuantityAndItem(text: string): { quantity: number | null; item: str
   return { quantity: null, item: null };
 }
 
+function findLooseItem(text: string): string | null {
+  // Fallback: when user gives only a product name (or product + loose details), keep the product.
+  let t = " " + text + " ";
+  t = t.replace(/(?:\u20A6|\bN(?=\s?\d)|\bNGN\s?|\bcNGN\s?)\s*[\d.,]+\s*(?:k|thousand|mn|m|million|bn|b|billion)?\b\s*(?:naira|ngn|cngn)?/gi, " ");
+  t = t.replace(/\b(?:under|below|max(?:imum)?|budget(?:\s+of)?|up\s+to|not\s+more\s+than|no\s+more\s+than|less\s+than)\b/gi, " ");
+  t = t.replace(/\b(?:within|in|by|before|for|deliver(?:ed)?\s+to|delivery\s+to|to|at|needed|need|i\s+need|please|want|buy|get|order|supply)\b/gi, " ");
+  t = t.replace(/\b\d{1,3}\s*(?:working\s+|business\s+)?days?\b/gi, " ");
+  t = t.replace(/\b(?:a|one|two|\d{1,2})\s*weeks?\b/gi, " ");
+  t = t.replace(/\btomorrow\b|\btoday\b/gi, " ");
+  t = t.replace(/\b\d[\d.,]*\b/g, " ");
+  for (const area of KNOWN_AREAS) t = t.replace(new RegExp("\\b" + area.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "ig"), " ");
+  t = t.replace(/[^A-Za-z0-9 \-'/()]/g, " ").replace(/\s+/g, " ").trim();
+  t = t.replace(/^(?:of|for|a|an|some)\b\s*/i, "").trim();
+  if (t.length < 2) return null;
+  if (!/[A-Za-z]/.test(t)) return null;
+  return t.slice(0, 80);
+}
+
 export function parseRequestText(text: string): ParsedRequest {
-  // Remove the budget phrase before hunting for quantity so "₦2m" is never read as "2 m".
+  // Remove the budget phrase before hunting for quantity so "?2m" is never read as "2 m".
   const budget = findBudget(text);
   const { quantity, item } = findQuantityAndItem(
     text.replace(/(?:\u20A6|\bN(?=\s?\d)|\bNGN\s?)\s*[\d.,]+\s*(?:k|thousand|mn|m|million|bn|b|billion)?\b/gi, " "),
@@ -105,6 +123,10 @@ export function parseRequestText(text: string): ParsedRequest {
 
   const request: Partial<PurchaseRequest> = {};
   if (item) request.item = item;
+  else {
+    const loose = findLooseItem(text);
+    if (loose) request.item = loose;
+  }
   if (quantity) request.quantity = quantity;
   if (budget) request.maxBudget = budget;
   if (deliveryArea) request.deliveryArea = deliveryArea;

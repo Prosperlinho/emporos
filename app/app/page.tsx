@@ -83,7 +83,7 @@ export default function AgentPage() {
     reset();
     setFields(null);
     setHeard(null);
-    if (!input.trim()) return setError("Describe what you need: item, quantity, budget, where and how soon.");
+    if (!input.trim()) return setError("Tell me the product you need (e.g. parboiled rice 50kg). I'll ask for the rest.");
     setParsing(true);
     try {
       const response = await fetch("/api/parse", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: input }) });
@@ -237,7 +237,7 @@ export default function AgentPage() {
         <form onSubmit={(e) => { e.preventDefault(); void understand(); }} className="stack">
           <label className="field">
             <span>Request</span>
-            <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Describe the item, quantity, budget, delivery area, and deadline." maxLength={600} />
+            <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Name the product you need, e.g. parboiled rice 50kg. You can add details, or I'll ask." maxLength={600} />
           </label>
           <button className="btn primary block" type="submit" disabled={parsing}>
             {parsing ? "Reading…" : "Find supplier →"}
