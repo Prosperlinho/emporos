@@ -140,17 +140,19 @@ export default function SettingsPage() {
     }
   }
 
-  /** Browser agent wallet: send its money back to the connected wallet, keeping auto-pay on. */
+  /** Legacy browser agent wallet: send its money back to the Emporos balance (or connected wallet). */
   async function withdrawAgent() {
     if (!business?.agent) return;
     setBusy(true);
     try {
-      if (!ownerAddress || !publicClient) throw new Error("Connect your main wallet (top right) so the money has somewhere to go.");
-      if (!window.confirm(`Move everything in the auto-pay wallet back to ${shortAddress(ownerAddress)}? Auto-pay stays on, but it can't pay anyone until you add money again.`)) return;
-      say("agent", "Moving your money back…");
+      const destination = (business.altanaWallet as `0x${string}` | undefined) ?? ownerAddress;
+      if (!destination) throw new Error("No destination wallet found. Create your Emporos balance first.");
+      if (!publicClient) throw new Error("Wallet connection not ready. Please try again.");
+      if (!window.confirm(`Move everything in this legacy auto-pay wallet back to ${shortAddress(destination)}? Auto-pay stays on, but it can't pay anyone until you add money again.`)) return;
+      say("agent", "Moving your money back...");
       const { withdrawLocalAgent } = await import("@/lib/agent-wallet.ts");
-      const hashes = await withdrawLocalAgent(business.id, business.agent, ownerAddress, publicClient);
-      say("agent", hashes.length ? `Done. Your money is back in ${shortAddress(ownerAddress)}.` : "There was nothing to move.");
+      const hashes = await withdrawLocalAgent(business.id, business.agent, destination, publicClient);
+      say("agent", hashes.length ? `Done. Your money is back in ${shortAddress(destination)}.` : "There was nothing to move.");
     } catch (e) {
       say("agent", errorText(e), true);
     } finally {
@@ -163,20 +165,22 @@ export default function SettingsPage() {
     const isAltana = business.agent.provider === "altana";
     const prompt = isAltana
       ? "Revoke the agent? Its session key is cancelled on-chain. Funds stay in your Altana wallet."
-      : "Revoke the agent? Remaining funds go back to your connected wallet and the session key is deleted.";
+      : "Revoke the agent? Remaining funds go back to your Emporos balance and the session key is deleted.";
     if (!window.confirm(prompt)) return;
     setBusy(true);
     try {
       let hashes: string[] = [];
       if (isAltana) {
-        say("agent", "Confirm with your passkey…");
+        say("agent", "Confirm with your passkey...");
         const { revokeAltanaSession } = await import("@/lib/altana.ts");
         const hash = await revokeAltanaSession(business.id, business.agent);
         if (hash) hashes = [hash];
       } else {
-        if (!ownerAddress || !publicClient) throw new Error("Connect your wallet first so funds can be returned to it.");
-        say("agent", "Returning funds to your wallet…");
-        hashes = await providerFor(business.agent).revoke(business.id, business.agent, ownerAddress, publicClient);
+        const destination = (business.altanaWallet as `0x${string}` | undefined) ?? ownerAddress;
+        if (!destination) throw new Error("No destination wallet found. Create your Emporos balance or connect a wallet so funds can be returned.");
+        if (!publicClient) throw new Error("Wallet connection not ready. Please try again.");
+        say("agent", "Returning funds to your Emporos balance...");
+        hashes = await providerFor(business.agent).revoke(business.id, business.agent, destination, publicClient);
       }
       setBusiness(await store.saveBusiness({ ...business, agent: { ...business.agent, revokedAt: new Date().toISOString() } }));
       say("agent", hashes.length ? `Agent revoked. Returned funds in ${hashes.length} transaction(s).` : "Agent revoked.");
@@ -370,9 +374,9 @@ export default function SettingsPage() {
         {agent && !agent.revokedAt ? (
           <>
             <dl className="kv" style={{ marginTop: 10 }}>
-              <dt>Account</dt>
-              <dd className="mono"><a href={addressUrl(agent.address)} target="_blank" rel="noreferrer">{shortAddress(agent.address)} ↗</a></dd>
-              <dt>Protection</dt><dd>{agent.provider === "altana" ? "Limits locked on Celo" : "Limits checked by Emporos"}</dd>
+              <dt>Spending wallet</dt>
+              <dd className="mono"><a href={addressUrl(agent.address)} target="_blank" rel="noreferrer">{shortAddress(agent.address)} ↗</a>{business?.altanaWallet && agent.address.toLowerCase() === business.altanaWallet.toLowerCase() ? <span className="small muted"> (your Emporos balance)</span> : null}</dd>
+              <dt>Protection</dt><dd>{agent.provider === "altana" ? "Uses your Emporos balance with limits locked on Celo" : "Separate browser wallet (legacy)"}</dd>
               <dt>Spent</dt><dd>{formatNaira(agent.spent)} of {formatNaira(agent.spendCap)} used</dd>
               <dt>Can pay</dt><dd>{agent.allowlist.length} trusted supplier(s)</dd>
               <dt>Renew by</dt><dd>{new Date(agent.expiresAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}</dd>
@@ -430,7 +434,7 @@ export default function SettingsPage() {
                 <span>Provider</span>
                 <select value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}>
                   <option value="altana">Altana: limits enforced on-chain (recommended)</option>
-                  <option value="local-session-key">Session key in this browser</option>
+                  <option value="local-session-key">Legacy browser wallet (separate wallet, not recommended)</option>
                 </select>
               </label>
 
