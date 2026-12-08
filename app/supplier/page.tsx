@@ -203,19 +203,26 @@ export default function SupplierPortal() {
     <>
       <header className="topbar">
         <Link className="brand" href="/"><LogoMark size={26} /><span>emporos</span></Link>
-        <div className="row" style={{ gap: 10, alignItems: "center" }}>
-          <Link href="/docs" className="topbar-help" title="How Emporos works">Help</Link>
+        <div className="topbar-right">
           <span className="badge">My store</span>
+          <details className="menu">
+            <summary className="menu-btn" aria-label="Open menu">
+              <span className="menu-icon" aria-hidden="true"><span /><span /><span /></span>
+              <span className="menu-label">Menu</span>
+            </summary>
+            <nav className="menu-panel" aria-label="App menu">
+              <Link href="/app" className="menu-item" onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}><span className="menu-item-label">Buy</span><span className="menu-item-note">Find products and pay suppliers</span></Link>
+              <Link href="/app/orders" className="menu-item" onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}><span className="menu-item-label">Orders</span><span className="menu-item-note">Track purchases and receipts</span></Link>
+              <Link href="/app/suppliers" className="menu-item" onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}><span className="menu-item-label">Suppliers</span><span className="menu-item-note">Find and trust suppliers</span></Link>
+              <Link href="/app/add-money" className="menu-item" onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}><span className="menu-item-label">Money</span><span className="menu-item-note">Add money and withdraw</span></Link>
+              <Link href="/supplier" aria-current="page" className="menu-item" onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}><span className="menu-item-label">Store</span><span className="menu-item-note">Manage your seller workspace</span></Link>
+              <Link href="/app/settings" className="menu-item" onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}><span className="menu-item-label">Account</span><span className="menu-item-note">Profile, rules, auto-pay</span></Link>
+              <Link href="/docs" className="menu-item" onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}><span className="menu-item-label">Docs</span><span className="menu-item-note">How Emporos works</span></Link>
+              <Link href="/privacy" className="menu-item" onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}><span className="menu-item-label">Privacy Policy</span><span className="menu-item-note">How your data is handled</span></Link>
+            </nav>
+          </details>
         </div>
       </header>
-      <nav className="bottom-nav" aria-label="App">
-        <Link href="/app"><span className="icon" aria-hidden="true">⌂</span>Buy</Link>
-        <Link href="/app/orders"><span className="icon" aria-hidden="true">▤</span>Orders</Link>
-        <Link href="/app/suppliers"><span className="icon" aria-hidden="true">◈</span>Suppliers</Link>
-        <Link href="/app/add-money"><span className="icon" aria-hidden="true">₦</span>Money</Link>
-        <Link href="/supplier" aria-current="page"><span className="icon" aria-hidden="true">◧</span>Store</Link>
-        <Link href="/app/settings"><span className="icon" aria-hidden="true">◉</span>Account</Link>
-      </nav>
       <main className="shell">
         <section className="page-head">
           <p className="eyebrow" style={{ marginBottom: 6 }}>SELLER WORKSPACE</p>

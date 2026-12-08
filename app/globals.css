@@ -33,7 +33,7 @@ h1, h2, h3, p { margin-top: 0; }
 [hidden] { display: none !important; }
 
 /* Layout ------------------------------------------------------------------ */
-.shell { width: min(100% - 24px, 760px); margin: 0 auto; padding-bottom: 104px; overflow-x: clip; }
+.shell { width: min(100% - 24px, 760px); margin: 0 auto; padding-bottom: 40px; overflow-x: clip; }
 .topbar {
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -249,6 +249,35 @@ details.tech summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .chat-compose { display: grid; gap: 10px; }
 
 
+
+/* Dropdown menu ------------------------------------------------------------ */
+.menu { position: relative; }
+.menu > summary { list-style: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 40px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 10px;
+  background: rgba(255,255,255,0.04); color: var(--text); font-weight: 650; font-size: 13px; cursor: pointer; user-select: none;
+}
+.menu-icon { display: grid; gap: 3px; width: 16px; }
+.menu-icon span { display: block; height: 1.5px; background: currentColor; border-radius: 2px; }
+.menu-panel {
+  position: absolute; right: 0; top: calc(100% + 10px); z-index: 40;
+  width: min(320px, calc(100vw - 24px)); display: grid; gap: 4px;
+  padding: 8px; border: 1px solid var(--line-strong); border-radius: 14px;
+  background: rgba(10,10,10,0.98); box-shadow: 0 18px 40px rgba(0,0,0,0.45); backdrop-filter: blur(10px);
+}
+.menu-item {
+  display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px;
+  color: var(--text); text-decoration: none; border: 1px solid transparent;
+}
+.menu-item:hover { background: rgba(255,255,255,0.05); }
+.menu-item[aria-current="page"] { background: rgba(255,255,255,0.08); border-color: var(--line); }
+.menu-item-label { font-size: 14px; font-weight: 650; }
+.menu-item-note { font-size: 12px; color: var(--muted); line-height: 1.35; }
+@media (min-width: 900px) {
+  .shell { padding-bottom: 48px; }
+}
 /* Mobile polish */
 @media (max-width: 420px) {
   .shell { width: min(100% - 20px, 760px); }

@@ -10,12 +10,14 @@ import { useApp } from "@/components/AppContext.tsx";
 import { Balances } from "@/components/Balances.tsx";
 
 const NAV = [
-  { href: "/app", label: "Buy", icon: "⌂" },
-  { href: "/app/orders", label: "Orders", icon: "▤" },
-  { href: "/app/suppliers", label: "Suppliers", icon: "◈" },
-  { href: "/app/add-money", label: "Money", icon: "₦" },
-  { href: "/supplier", label: "Store", icon: "◧" },
-  { href: "/app/settings", label: "Account", icon: "◉" },
+  { href: "/app", label: "Buy", note: "Find products and pay suppliers" },
+  { href: "/app/orders", label: "Orders", note: "Track purchases and receipts" },
+  { href: "/app/suppliers", label: "Suppliers", note: "Find and trust suppliers" },
+  { href: "/app/add-money", label: "Money", note: "Add money and withdraw" },
+  { href: "/supplier", label: "Store", note: "Manage your seller workspace" },
+  { href: "/app/settings", label: "Account", note: "Profile, rules, auto-pay" },
+  { href: "/docs", label: "Docs", note: "How Emporos works" },
+  { href: "/privacy", label: "Privacy Policy", note: "How your data is handled" },
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -43,7 +45,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <span>emporos</span>
         </Link>
         <div className="topbar-right">
-          <Link href="/docs" className="topbar-help" title="How Emporos works">Help</Link>
           {(business?.altanaWallet || walletAddress) && (
             <Link href="/app/add-money" title="Your Emporos balance">
               <Balances address={(business?.altanaWallet ?? walletAddress) as `0x${string}`} compact />
@@ -53,16 +54,22 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           {user?.authMethod !== "passkey" && (user?.wallet || walletAddress || (!business?.altanaWallet && !user)) && (
             <ConnectButton accountStatus="avatar" chainStatus="icon" showBalance={false} />
           )}
+          <details className="menu">
+            <summary className="menu-btn" aria-label="Open menu">
+              <span className="menu-icon" aria-hidden="true"><span /><span /><span /></span>
+              <span className="menu-label">Menu</span>
+            </summary>
+            <nav className="menu-panel" aria-label="App menu">
+              {NAV.map((item) => (
+                <Link key={item.href} href={item.href} aria-current={active(item.href) ? "page" : undefined} className="menu-item" onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}>
+                  <span className="menu-item-label">{item.label}</span>
+                  <span className="menu-item-note">{item.note}</span>
+                </Link>
+              ))}
+            </nav>
+          </details>
         </div>
       </header>
-      <nav className="bottom-nav" aria-label="App">
-        {NAV.map((item) => (
-          <Link key={item.href} href={item.href} aria-current={active(item.href) ? "page" : undefined}>
-            <span className="icon" aria-hidden="true">{item.icon}</span>
-            {item.label}
-          </Link>
-        ))}
-      </nav>
       <main className="shell">
         {!ready ? <p className="muted" style={{ marginTop: 24 }}>Loading…</p> : children}
       </main>
