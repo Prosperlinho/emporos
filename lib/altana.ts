@@ -297,8 +297,18 @@ export async function grantAltanaSession(
         spend: [{ token: cngn, limit: koboToTokenUnits(toKobo(limits.spendCap), CNGN_DECIMALS), period: limits.period }],
       },
     };
-    const quote = await c.quoteGrantSession(grantOptions);
-    if (!quote.complete) throw new Error("Altana couldn't quote the CELO fee for activating auto-pay. Nothing was sent.");
+    let quote = await c.quoteGrantSession(grantOptions);
+    if (!quote.complete) {
+      // Quote can be incomplete when the wallet has no CELO for fees. Sponsor a small amount, then re-quote.
+      try {
+        await sponsorCeloShortfall(parseEther("0.01"));
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        throw new Error(`Could not sponsor CELO fee for activation: ${msg}`);
+      }
+      quote = await c.quoteGrantSession(grantOptions);
+    }
+    if (!quote.complete) throw new Error("Altana couldn't quote the CELO fee for activating auto-pay. Check the CELO fee pool in admin settings.");
     await sponsorCeloShortfall(requiredNativeBalance(quote.balances, walletAddress, s.NATIVE_TOKEN));
     const result = await c.grantSession(grantOptions);
     if (result.status !== "granted") {
@@ -434,12 +444,24 @@ export async function registerAltanaAgentId(
     const record = s.agentIdentityFile(s.CELO, address, identity);
     const uri = s.encodeErc8004AgentUri(record);
     const call = s.buildErc8004RegisterCall(s.CELO.chainId, uri, [s.ALTANA_AGENT_TAG]);
-    const quote = await c.quoteExecute({
-      wallet: admin,
-      signer: admin.signer,
-      calls: call,
-      feeToken: s.NATIVE_TOKEN,
-    });
+    let quote;
+    try {
+      quote = await c.quoteExecute({
+        wallet: admin,
+        signer: admin.signer,
+        calls: call,
+        feeToken: s.NATIVE_TOKEN,
+      });
+    } catch {
+      // Quote can fail when wallet has no CELO for fees. Sponsor a small amount then retry.
+      await sponsorCeloShortfall(parseEther("0.01"));
+      quote = await c.quoteExecute({
+        wallet: admin,
+        signer: admin.signer,
+        calls: call,
+        feeToken: s.NATIVE_TOKEN,
+      });
+    }
     if (quote.feeToken?.toLowerCase() !== s.NATIVE_TOKEN.toLowerCase()) {
       throw new Error("Altana did not return a CELO fee quote. Nothing was sent.");
     }
@@ -524,12 +546,24 @@ export async function sendFromAltana(walletAddress: string, token: `0x${string}`
     const call = { to: token, value: 0n, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [getAddress(to), amount] }) };
     if (sponsorFee) {
       try {
-        const quote = await c.quoteExecute({
-          wallet: admin,
-          signer: admin.signer,
-          calls: call,
-          feeToken: s.NATIVE_TOKEN,
-        });
+        let quote;
+        try {
+          quote = await c.quoteExecute({
+            wallet: admin,
+            signer: admin.signer,
+            calls: call,
+            feeToken: s.NATIVE_TOKEN,
+          });
+        } catch {
+          // Quote can fail when wallet has no CELO for fees. Sponsor a small amount then retry.
+          await sponsorCeloShortfall(parseEther("0.01"));
+          quote = await c.quoteExecute({
+            wallet: admin,
+            signer: admin.signer,
+            calls: call,
+            feeToken: s.NATIVE_TOKEN,
+          });
+        }
         if (quote.feeToken?.toLowerCase() !== s.NATIVE_TOKEN.toLowerCase()) {
           throw new Error("Altana did not return a CELO fee quote. Nothing was sent.");
         }
