@@ -40,6 +40,7 @@ export function itemMatchScore(requestItem: string, productName: string): number
 
 export function servesArea(product: Product, area: string): boolean {
   const target = area.trim().toLowerCase();
+  if (!target || target === "nationwide" || target === "anywhere" || target === "any") return true;
   return product.deliveryAreas.some((served) => {
     const s = served.trim().toLowerCase();
     return s === "nationwide" || s === target || target.includes(s) || s.includes(target);
