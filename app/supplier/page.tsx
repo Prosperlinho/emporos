@@ -84,7 +84,6 @@ export default function SupplierPortal() {
     }
   }, [current, pendingPayoutKey, pendingPayoutLoaded, pendingPayoutWallet]);
 
-  /** A fingerprint-protected payout account, so suppliers don't need to know what a wallet is. */
   async function createPayout() {
     setCreatingPayout(true);
     setMsg({ text: "Follow your phone's fingerprint or Face ID prompt…" });
@@ -153,8 +152,8 @@ export default function SupplierPortal() {
     e.preventDefault();
     try {
       if (!current) throw new Error("Save your supplier profile first.");
-      const unitPrice = form.unitPrice.replace(/[\u20A6,\s]/g, "");
-      const deliveryFee = (form.deliveryFee || "0").replace(/[\u20A6,\s]/g, "");
+      const unitPrice = form.unitPrice.replace(/[₦,\s]/g, "");
+      const deliveryFee = (form.deliveryFee || "0").replace(/[₦,\s]/g, "");
       if (!form.name.trim()) throw new Error("Product name is required.");
       if (!isNaira(unitPrice) || !isNaira(deliveryFee)) throw new Error("Prices must be naira amounts, e.g. 36500.");
       const stock = Number(form.stock);
@@ -163,7 +162,6 @@ export default function SupplierPortal() {
       if (!Number.isInteger(deliveryDays) || deliveryDays < 0) throw new Error("Delivery days must be a whole number.");
       const deliveryAreas = form.deliveryAreas.split(",").map((a) => a.trim()).filter(Boolean);
       if (deliveryAreas.length === 0) throw new Error('Add at least one delivery area, or "nationwide".');
-      // Optional bulk offer for group orders: both fields or neither.
       const bulkPrice = form.bulkPrice.replace(/[₦,\s]/g, "");
       const bulkMin = Number(form.bulkMin);
       const hasBulk = Boolean(bulkPrice || form.bulkMin);
@@ -198,32 +196,65 @@ export default function SupplierPortal() {
     window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
   }
 
+  const inStock = products.filter((p) => p.stock > 0).length;
+  const outOfStock = products.length - inStock;
+
   return (
     <>
       <header className="topbar">
         <Link className="brand" href="/"><LogoMark size={26} /><span>emporos</span></Link>
-        <span className="badge">Supplier portal</span>
+        <div className="row" style={{ gap: 10, alignItems: "center" }}>
+          <Link href="/app" className="topbar-help" title="Buy portal">Buy</Link>
+          <span className="badge">Supplier portal</span>
+        </div>
       </header>
       <main className="shell">
         <section className="page-head">
+          <p className="eyebrow" style={{ marginBottom: 6 }}>SELLER WORKSPACE</p>
           <h1>Sell to shops</h1>
-          <p>Shops order from you through Emporos and pay in naira. You don&apos;t need to know anything about crypto.</p>
+          <p>Manage your profile, products, incoming payments, and payouts in one place.</p>
         </section>
-        <ol className="how-steps">
-          <li><b>List what you sell</b><span>Price, stock, how fast you deliver, and where.</span></li>
-          <li><b>A shop orders</b><span>Their payment is locked for you straight away. You can see it&apos;s there.</span></li>
-          <li><b>Deliver, get paid</b><span>The shop confirms it arrived and the money is yours. Cash out to your bank via any exchange.</span></li>
-        </ol>
 
         {needsLogin ? (
           <section className="panel">
-            <p>Sign in to manage your listings.</p>
-            <Link className="btn primary block" href="/login?next=/supplier">Sign in</Link>
-            <Link className="btn block" href="/start?type=supplier">New supplier? Create an account</Link>
+            <h2>Sign in to your supplier account</h2>
+            <p className="sub">Manage listings, receive cNGN payments, and cash out.</p>
+            <div className="stack">
+              <Link className="btn primary block" href="/login?next=/supplier">Sign in</Link>
+              <Link className="btn block" href="/start?type=supplier">New supplier? Create an account</Link>
+            </div>
           </section>
         ) : (
           <>
             {msg && <div className={`notice ${msg.error ? "error" : "ok"}`}>{msg.text}</div>}
+
+            {current && (
+              <section className="panel accent">
+                <div className="row between" style={{ alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+                  <div>
+                    <div className="small muted" style={{ marginBottom: 4 }}>Supplier dashboard</div>
+                    <h2 style={{ margin: 0 }}>{current.name}</h2>
+                    <p className="sub" style={{ marginTop: 6 }}>{current.location || "Location not set"}{current.contact ? ` · ${current.contact}` : ""}</p>
+                  </div>
+                  <span className={`badge ${current.verified ? "green" : "amber"}`}>{current.verified ? "✓ Verified" : "Awaiting verification"}</span>
+                </div>
+                <div className="grid-3" style={{ marginTop: 14 }}>
+                  <div className="item" style={{ margin: 0 }}>
+                    <div className="small muted">Products</div>
+                    <div className="big" style={{ marginTop: 4 }}>{products.length}</div>
+                  </div>
+                  <div className="item" style={{ margin: 0 }}>
+                    <div className="small muted">In stock</div>
+                    <div className="big" style={{ marginTop: 4 }}>{inStock}</div>
+                  </div>
+                  <div className="item" style={{ margin: 0 }}>
+                    <div className="small muted">Payout</div>
+                    <div style={{ marginTop: 6, fontWeight: 700 }}>{current.walletAddress ? "Ready" : "Not set"}</div>
+                    <div className="small muted">{outOfStock > 0 ? `${outOfStock} out of stock` : "All listings active"}</div>
+                  </div>
+                </div>
+              </section>
+            )}
 
             {mine.length > 1 && (
               <label className="field" style={{ marginTop: 14 }}>
@@ -242,7 +273,7 @@ export default function SupplierPortal() {
                   <div className="stack" style={{ marginTop: 10 }}>
                     <div className="notice warn">Send only a small cNGN test deposit (up to ₦500) and a small amount of CELO for network fees. Keep the rest elsewhere until the withdrawal succeeds.</div>
                     <div className="mono add-address">{pendingPayoutWallet}</div>
-                    <button className="btn block" onClick={() => void copyPendingPayout()}>{copiedPayout ? "Copied ✓" : "Copy test deposit address"}</button>
+                    <button className="btn block" onClick={() => void copyPendingPayout()}>{copiedPayout ? "Copied" : "Copy test deposit address"}</button>
                   </div>
                 )}
                 {payoutReady && <div className="notice ok">Test withdrawal confirmed. Save your supplier profile to publish this payout address.</div>}
@@ -262,8 +293,11 @@ export default function SupplierPortal() {
             )}
 
             <section className="panel">
-              <div className="row between">
-                <h2>{current ? "Your supplier profile" : "Create your supplier profile"}</h2>
+              <div className="row between" style={{ alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+                <div>
+                  <h2>{current ? "Business profile" : "Create your supplier profile"}</h2>
+                  <p className="sub">This is what buyers see when they order from you.</p>
+                </div>
                 {current && (current.verified ? <span className="badge green">✓ Verified</span> : <span className="badge amber">Awaiting verification</span>)}
               </div>
               <form className="stack" onSubmit={(e) => void saveProfile(e)} style={{ marginTop: 10 }}>
@@ -273,7 +307,7 @@ export default function SupplierPortal() {
                 </div>
                 {profile.walletAddress ? (
                   <label className="field">
-                    <span>Where you get paid</span>
+                    <span>Payout address (Celo)</span>
                     <input className="mono" value={profile.walletAddress} readOnly={Boolean(pendingPayoutWallet && !payoutReady)} onChange={(e) => {
                       const walletAddress = e.target.value.trim();
                       setProfile({ ...profile, walletAddress });
@@ -287,19 +321,20 @@ export default function SupplierPortal() {
                   </label>
                 ) : (
                   <div className="field">
-                    <span>Where you get paid</span>
+                    <span>Payout account</span>
+                    <p className="small muted" style={{ margin: "0 0 8px" }}>Create a payout account to receive cNGN payments from buyers.</p>
                     <button type="button" className="btn block" disabled={creatingPayout} onClick={() => void createPayout()}>
-                      {creatingPayout ? "One moment…" : "Create my payout account (fingerprint / Face ID)"}
+                      {creatingPayout ? "One moment…" : "Create payout account (fingerprint / Face ID)"}
                     </button>
-                    <details className="tech">
+                    <details className="tech" style={{ marginTop: 10 }}>
                       <summary>I already have a Celo wallet</summary>
                       <input className="mono" style={{ marginTop: 8 }} value={profile.walletAddress} onChange={(e) => setProfile({ ...profile, walletAddress: e.target.value.trim() })} placeholder="0x…" />
                     </details>
                   </div>
                 )}
-                <label className="field"><span>Contact</span><input value={profile.contact} onChange={(e) => setProfile({ ...profile, contact: e.target.value })} placeholder="Phone or email for buyers" /></label>
-                <button className="btn primary block" disabled={Boolean(pendingPayoutWallet && !payoutReady)}>Save profile</button>
-                <p className="small muted">Payments to a wrong address can't be reversed.</p>
+                <label className="field"><span>Contact (phone or email)</span><input value={profile.contact} onChange={(e) => setProfile({ ...profile, contact: e.target.value })} placeholder="Phone or email for buyers" /></label>
+                <button className="btn primary block" disabled={Boolean(pendingPayoutWallet && !payoutReady)}>{current ? "Save profile" : "Create supplier profile"}</button>
+                <p className="small muted" style={{ margin: 0 }}>Payments to a wrong address can't be reversed. Double-check your payout address.</p>
               </form>
             </section>
 
@@ -327,47 +362,75 @@ export default function SupplierPortal() {
             {current && (
               <>
                 <section className="panel">
-                  <h2>Your products ({products.length})</h2>
-                  <ul className="list" style={{ marginTop: 10 }}>
-                    {products.map((p) => (
-                      <li key={p.id} className="item">
-                        <div className="row between">
-                          <span className="item-title">{p.name}</span>
-                          <strong>{formatNaira(p.unitPrice)}<span className="small muted">/{p.unit}</span></strong>
-                        </div>
-                        <div className="small muted">{p.stock} in stock · {p.deliveryDays}d · {formatNaira(p.deliveryFee)} delivery · {p.deliveryAreas.join(", ")}</div>
-                        <div className="row" style={{ marginTop: 8 }}>
-                          <button className="btn small" onClick={() => edit(p)}>Edit</button>
-                          <button className="btn small danger" onClick={() => void store.deleteProduct(p.id).then(load)}>Remove</button>
-                        </div>
-                      </li>
-                    ))}
-                    {products.length === 0 && <li className="muted small">No products yet.</li>}
-                  </ul>
+                  <div className="row between" style={{ alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+                    <div>
+                      <h2>Products</h2>
+                      <p className="sub">Manage your catalog. Buyers can only order what you list here.</p>
+                    </div>
+                    <span className="badge">{products.length} listed</span>
+                  </div>
+                  {products.length === 0 ? (
+                    <div className="notice" style={{ marginTop: 12 }}>No products yet. Add your first product below so shops can find and order from you.</div>
+                  ) : (
+                    <ul className="list" style={{ marginTop: 12 }}>
+                      {products.map((p) => (
+                        <li key={p.id} className="item" style={{ padding: "14px 0" }}>
+                          <div className="row between" style={{ alignItems: "flex-start", gap: 12 }}>
+                            <div style={{ minWidth: 0 }}>
+                              <div className="item-title" style={{ fontSize: 16 }}>{p.name}</div>
+                              <div className="small muted" style={{ marginTop: 4 }}>{p.unit} · {p.deliveryAreas.join(", ")}</div>
+                            </div>
+                            <div style={{ textAlign: "right" }}>
+                              <strong style={{ fontSize: 16 }}>{formatNaira(p.unitPrice)}</strong>
+                              <div className="small muted">per {p.unit}</div>
+                            </div>
+                          </div>
+                          <div className="row" style={{ gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                            <span className={`badge ${p.stock > 0 ? "green" : "amber"}`}>{p.stock > 0 ? `${p.stock} in stock` : "Out of stock"}</span>
+                            <span className="badge">{p.deliveryDays}d delivery</span>
+                            <span className="badge">{formatNaira(p.deliveryFee)} fee</span>
+                            {p.bulkPrice && p.bulkMin ? <span className="badge">Bulk: {formatNaira(p.bulkPrice)} / {p.bulkMin}+</span> : null}
+                          </div>
+                          <div className="row" style={{ marginTop: 10 }}>
+                            <button className="btn small" onClick={() => edit(p)}>Edit</button>
+                            <button className="btn small danger" onClick={() => void store.deleteProduct(p.id).then(load)}>Remove</button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </section>
 
                 <section className="panel">
-                  <h2>{editing ? "Edit product" : "Add a product"}</h2>
+                  <div className="row between" style={{ alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+                    <div>
+                      <h2>{editing ? "Edit product" : "Add a product"}</h2>
+                      <p className="sub">{editing ? "Update pricing, stock, or delivery details." : "List a product buyers can order from Emporos."}</p>
+                    </div>
+                    {editing && <span className="badge amber">Editing</span>}
+                  </div>
                   <form className="stack" onSubmit={(e) => void saveProduct(e)} style={{ marginTop: 10 }}>
-                    <label className="field"><span>Product</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Parboiled rice 50kg bag" required /></label>
+                    <label className="field"><span>Product name</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Parboiled rice 50kg bag" required /></label>
                     <div className="grid-2">
                       <label className="field"><span>Unit</span><input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="50kg bag" /></label>
                       <label className="field"><span>Price per unit (₦)</span><input inputMode="decimal" value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })} placeholder="36500" required /></label>
-                      <label className="field"><span>In stock</span><input inputMode="numeric" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="120" required /></label>
-                      <label className="field"><span>Delivery days</span><input inputMode="numeric" value={form.deliveryDays} onChange={(e) => setForm({ ...form, deliveryDays: e.target.value })} placeholder="2" required /></label>
-                      <label className="field"><span>Delivery fee per order (₦)</span><input inputMode="decimal" value={form.deliveryFee} onChange={(e) => setForm({ ...form, deliveryFee: e.target.value })} /></label>
-                      <label className="field"><span>Delivers to</span><input value={form.deliveryAreas} onChange={(e) => setForm({ ...form, deliveryAreas: e.target.value })} placeholder="Lagos, Ogun or nationwide" /></label>
+                      <label className="field"><span>Stock available</span><input inputMode="numeric" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="120" required /></label>
+                      <label className="field"><span>Delivery time (days)</span><input inputMode="numeric" value={form.deliveryDays} onChange={(e) => setForm({ ...form, deliveryDays: e.target.value })} placeholder="2" required /></label>
+                      <label className="field"><span>Delivery fee per order (₦)</span><input inputMode="decimal" value={form.deliveryFee} onChange={(e) => setForm({ ...form, deliveryFee: e.target.value })} placeholder="0" /></label>
+                      <label className="field"><span>Delivery areas</span><input value={form.deliveryAreas} onChange={(e) => setForm({ ...form, deliveryAreas: e.target.value })} placeholder="Lagos, Ogun or nationwide" /></label>
                     </div>
                     <details className="tech" open={Boolean(form.bulkPrice || form.bulkMin)}>
                       <summary>Bulk price for group orders (optional)</summary>
                       <p className="small muted" style={{ margin: "8px 0" }}>Shops can team up to reach your minimum. You get one big order; each shop pays its own share.</p>
                       <div className="grid-2">
                         <label className="field"><span>Bulk price per unit (₦)</span><input inputMode="decimal" value={form.bulkPrice} onChange={(e) => setForm({ ...form, bulkPrice: e.target.value })} placeholder="34000" /></label>
-                        <label className="field"><span>When shops order at least</span><input inputMode="numeric" value={form.bulkMin} onChange={(e) => setForm({ ...form, bulkMin: e.target.value.replace(/\D/g, "") })} placeholder="200" /></label>
+                        <label className="field"><span>Minimum quantity for bulk</span><input inputMode="numeric" value={form.bulkMin} onChange={(e) => setForm({ ...form, bulkMin: e.target.value.replace(/\D/g, "") })} placeholder="200" /></label>
                       </div>
                     </details>
-                    <button className="btn primary block">{editing ? "Save changes" : "List product"}</button>
-                    {editing && <button type="button" className="btn block" onClick={() => { setEditing(null); setForm(emptyProduct); }}>Cancel edit</button>}
+                    <div className="row" style={{ gap: 10 }}>
+                      <button className="btn primary block">{editing ? "Save changes" : "List product"}</button>
+                      {editing && <button type="button" className="btn block" onClick={() => { setEditing(null); setForm(emptyProduct); }}>Cancel</button>}
+                    </div>
                   </form>
                 </section>
               </>
