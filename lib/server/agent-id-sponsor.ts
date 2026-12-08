@@ -44,11 +44,21 @@ function publicClient() {
 }
 
 export async function getAgentIdSponsorPool() {
+  const rawKey = process.env.AGENT_ID_SPONSOR_PRIVATE_KEY?.trim() ?? "";
+  const attribution = process.env.NEXT_PUBLIC_ATTRIBUTION_CODE?.trim() ?? "";
   const config = sponsorConfig();
   const maxWei = config?.maxWei ?? maxSponsorWei();
   if (!config) {
     return {
       configured: false,
+      reason: !rawKey
+        ? "AGENT_ID_SPONSOR_PRIVATE_KEY is not set."
+        : !/^0x[0-9a-fA-F]{64}$/.test(rawKey)
+          ? "AGENT_ID_SPONSOR_PRIVATE_KEY is set but invalid (must be 0x + 64 hex chars)."
+          : "Pool key could not be loaded.",
+      keyPresent: Boolean(rawKey),
+      keyFormatValid: /^0x[0-9a-fA-F]{64}$/.test(rawKey),
+      attributionConfigured: Boolean(attribution),
       maxPerBusinessCelo: formatEther(maxWei),
     };
   }
@@ -59,6 +69,7 @@ export async function getAgentIdSponsorPool() {
     balanceWei: balanceWei.toString(),
     balanceCelo: formatEther(balanceWei),
     maxPerBusinessCelo: formatEther(config.maxWei),
+    attributionConfigured: Boolean(attribution),
   };
 }
 

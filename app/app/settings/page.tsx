@@ -17,8 +17,8 @@ import type { Business, SpendingRules, Supplier } from "@/lib/types.ts";
 
 type Msg = { text: string; error?: boolean } | null;
 type SponsorPool =
-  | { configured: false; maxPerBusinessCelo?: string }
-  | { configured: true; address: string; balanceCelo: string; maxPerBusinessCelo: string };
+  | { configured: false; maxPerBusinessCelo?: string; reason?: string; keyPresent?: boolean; keyFormatValid?: boolean; attributionConfigured?: boolean }
+  | { configured: true; address: string; balanceCelo: string; maxPerBusinessCelo: string; attributionConfigured?: boolean };
 
 export default function SettingsPage() {
   const { store, business, setBusiness, user, signOut } = useApp();
@@ -526,9 +526,21 @@ export default function SettingsPage() {
               <dd className="mono"><a href={addressUrl(sponsorPool.address)} target="_blank" rel="noreferrer">{sponsorPool.address} ↗</a></dd>
               <dt>Available</dt><dd>{sponsorPool.balanceCelo} CELO</dd>
               <dt>Per-business cap</dt><dd>{sponsorPool.maxPerBusinessCelo} CELO</dd>
+              <dt>Attribution</dt><dd>{sponsorPool.attributionConfigured ? "Configured" : "Missing (NEXT_PUBLIC_ATTRIBUTION_CODE)"}</dd>
             </dl>
           ) : (
-            <p className="small muted">Pool signing is not configured. Add a dedicated pool wallet key as <code>AGENT_ID_SPONSOR_PRIVATE_KEY</code> in Vercel, then redeploy. The default lifetime cap is 0.05 CELO per business; adjust <code>AGENT_ID_SPONSOR_MAX_CELO</code> if needed. Never paste the private key into Emporos or share it in chat.</p>
+            <>
+              <div className="notice warn" style={{ marginTop: 10 }}>
+                <strong>Pool not configured.</strong> {sponsorPool?.reason ?? "Add AGENT_ID_SPONSOR_PRIVATE_KEY in Vercel, then redeploy."}
+              </div>
+              <dl className="kv" style={{ marginTop: 10 }}>
+                <dt>Key present</dt><dd>{sponsorPool?.keyPresent ? "Yes" : "No"}</dd>
+                <dt>Key format valid</dt><dd>{sponsorPool?.keyFormatValid ? "Yes" : "No"}</dd>
+                <dt>Attribution configured</dt><dd>{sponsorPool?.attributionConfigured ? "Yes" : "No (set NEXT_PUBLIC_ATTRIBUTION_CODE)"}</dd>
+                <dt>Per-business cap</dt><dd>{sponsorPool?.maxPerBusinessCelo ?? "0.2"} CELO</dd>
+              </dl>
+              <p className="small muted" style={{ marginTop: 10 }}>Set env vars in Vercel <strong>Production</strong> (and Preview if needed), then redeploy. Never paste the private key into Emporos or share it in chat.</p>
+            </>
           )}
           {sponsorPool?.configured && <p className="small muted" style={{ marginTop: 10 }}>Send CELO on Celo mainnet to the pool address above. Use a dedicated wallet and fund it only with the amount you are prepared to subsidize.</p>}
         </section>
