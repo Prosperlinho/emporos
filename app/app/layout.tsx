@@ -14,7 +14,7 @@ const NAV = [
   { href: "/app/orders", label: "Orders", icon: "▤" },
   { href: "/app/suppliers", label: "Suppliers", icon: "◈" },
   { href: "/app/add-money", label: "Money", icon: "₦" },
-  { href: "/supplier", label: "My store", icon: "◧" },
+  { href: "/supplier", label: "Store", icon: "◧" },
   { href: "/app/settings", label: "Account", icon: "◉" },
 ];
 

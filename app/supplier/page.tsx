@@ -213,7 +213,7 @@ export default function SupplierPortal() {
         <Link href="/app/orders"><span className="icon" aria-hidden="true">▤</span>Orders</Link>
         <Link href="/app/suppliers"><span className="icon" aria-hidden="true">◈</span>Suppliers</Link>
         <Link href="/app/add-money"><span className="icon" aria-hidden="true">₦</span>Money</Link>
-        <Link href="/supplier" aria-current="page"><span className="icon" aria-hidden="true">◧</span>My store</Link>
+        <Link href="/supplier" aria-current="page"><span className="icon" aria-hidden="true">◧</span>Store</Link>
         <Link href="/app/settings"><span className="icon" aria-hidden="true">◉</span>Account</Link>
       </nav>
       <main className="shell">

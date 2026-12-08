@@ -33,7 +33,7 @@ h1, h2, h3, p { margin-top: 0; }
 [hidden] { display: none !important; }
 
 /* Layout ------------------------------------------------------------------ */
-.shell { width: min(100% - 28px, 760px); margin: 0 auto; padding-bottom: 96px; }
+.shell { width: min(100% - 24px, 760px); margin: 0 auto; padding-bottom: 104px; overflow-x: clip; }
 .topbar {
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -41,7 +41,7 @@ h1, h2, h3, p { margin-top: 0; }
   background: rgba(0, 0, 0, 0.92); backdrop-filter: blur(10px);
 }
 .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--text); text-decoration: none; font-weight: 760; font-size: 18px; letter-spacing: -0.4px; }
-.topbar-right { display: flex; align-items: center; gap: 8px; }
+.topbar-right { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
 
 .bottom-nav {
   position: fixed; inset: auto 0 0 0; z-index: 20;
@@ -153,7 +153,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid rgba(255, 255, 25
 .timeline span { flex: 1; height: 4px; border-radius: 4px; background: var(--line-strong); }
 .timeline span.on { background: var(--accent); }
 
-table.simple { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.simple { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 480px; }
 table.simple th, table.simple td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
 table.simple th { color: var(--muted); font-weight: 600; }
 
@@ -246,3 +247,17 @@ details.tech summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .chat-message p { margin: 0; white-space: pre-wrap; }
 .chat-empty { margin: auto; padding: 18px 0; text-align: center; }
 .chat-compose { display: grid; gap: 10px; }
+
+
+/* Mobile polish */
+@media (max-width: 420px) {
+  .shell { width: min(100% - 20px, 760px); }
+  .panel { padding: 14px; }
+  .topbar { padding: 10px 12px; }
+  .bottom-nav a { font-size: 9.5px; gap: 1px; padding: 6px 1px; }
+  .bottom-nav a .icon { font-size: 17px; }
+  .page-head h1 { font-size: 24px; }
+  .big { font-size: 22px; }
+}
+img, svg { max-width: 100%; height: auto; }
+input, select, textarea, .btn { max-width: 100%; }
