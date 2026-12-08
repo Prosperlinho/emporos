@@ -83,7 +83,7 @@ export default function AgentPage() {
     reset();
     setFields(null);
     setHeard(null);
-    if (!input.trim()) return setError("Tell me the product you need (e.g. parboiled rice 50kg). I'll ask for the rest.");
+    if (!input.trim()) return setError("Tell me the product you need (e.g. parboiled rice 50kg). I’ll ask for the rest.");
     setParsing(true);
     try {
       const response = await fetch("/api/parse", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: input }) });
@@ -91,7 +91,8 @@ export default function AgentPage() {
       if (!response.ok) throw new Error(body.error ?? "Could not read that request.");
       setParseSource(body.source);
       setFields(body.request);
-      if (isCompleteRequest(body.request)) await findSuppliers(body.request);
+      // Product name is enough to start finding suppliers; confirm missing details before payment.
+      if (body.request.item?.trim()) await findSuppliers(body.request);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -99,13 +100,33 @@ export default function AgentPage() {
     }
   }
 
-  async function findSuppliers(request: PurchaseRequest) {
+  async function findSuppliers(partial: Partial<PurchaseRequest>) {
     reset();
     if (!business) return setError("Set up your business profile in Settings first.");
+    const item = partial.item?.trim();
+    if (!item) return setError("Tell me the product name first.");
+    // Allow product-only discovery. Missing details default for search; user confirms before paying.
+    const request: PurchaseRequest = {
+      item,
+      quantity: partial.quantity && partial.quantity > 0 ? partial.quantity : 1,
+      maxBudget: partial.maxBudget ?? "999999999",
+      deliveryArea: partial.deliveryArea?.trim() || "nationwide",
+      deadlineDays: partial.deadlineDays ?? 30,
+    };
+    const missingNow = missingFields(partial);
     try {
       const [products, suppliers, orders] = await Promise.all([store.listProducts(), store.listSuppliers(), store.listOrders()]);
       const tracks = await loadTracks(suppliers.map((s) => s.walletAddress).filter(Boolean));
       const recommendation = recommend(request, products, suppliers, tracks);
+      if (missingNow.length > 0 && recommendation.best) {
+        const best = recommendation.best;
+        recommendation.reasons = [
+          `Best match found for "${request.item}"${partial.quantity ? ` (qty ${partial.quantity})` : ""}.`,
+          `${formatNaira(best.total)} total (${formatNaira(best.unitPrice)} ? ${best.quantity} + ${formatNaira(best.deliveryFee)} delivery).`,
+          `Supplier: ${best.supplierName}${best.supplierVerified ? " (verified)" : ""}. ${best.stock} in stock, delivers in ${best.deliveryDays} day(s).`,
+          "Confirm or edit the details, then continue to pay.",
+        ];
+      }
       setRec(recommendation);
       setTrend(null);
       void store.priceTrend(request.item).then(setTrend, () => setTrend(null));
@@ -118,13 +139,20 @@ export default function AgentPage() {
           (g) =>
             g.status === "open" &&
             itemMatchScore(request.item, g.item) >= MIN_MATCH &&
-            (g.area.toLowerCase().includes(request.deliveryArea.toLowerCase()) || request.deliveryArea.toLowerCase().includes(g.area.toLowerCase())),
+            (request.deliveryArea === "nationwide" || g.area.toLowerCase().includes(request.deliveryArea.toLowerCase()) || request.deliveryArea.toLowerCase().includes(g.area.toLowerCase())),
         );
         setGroupsHere(here);
-        const offer = suggestGroupStart(request, products, suppliers, (p) => itemMatchScore(request.item, p.name) >= MIN_MATCH && servesArea(p, request.deliveryArea));
+        const offer = suggestGroupStart(request, products, suppliers, (p) => itemMatchScore(request.item, p.name) >= MIN_MATCH && (request.deliveryArea === "nationwide" || servesArea(p, request.deliveryArea)));
         setStartOffer(offer && !here.some((g) => g.productId === offer.product.id) ? offer : null);
       }, () => undefined);
       if (!recommendation.best) return;
+
+      // Don't auto-pay or create a payable order until required details are confirmed.
+      if (missingNow.length > 0) {
+        setRuleCheck(null);
+        setOrder(null);
+        return;
+      }
 
       const check = checkRules({ quote: recommendation.best, rules: business.rules, orders, agent: business.agent });
       setRuleCheck(check);
@@ -251,7 +279,7 @@ export default function AgentPage() {
               setText(voice.english);
               setParseSource(voice.parsed.source);
               setFields(voice.parsed.request);
-              if (isCompleteRequest(voice.parsed.request)) void findSuppliers(voice.parsed.request);
+              if (voice.parsed.request.item?.trim()) void findSuppliers(voice.parsed.request);
             }}
           />
           {heard && (
@@ -364,6 +392,11 @@ export default function AgentPage() {
                   </button>
                 </div>
               )}
+            </div>
+          )}
+          {best && !order && missing.length > 0 && (
+            <div className="notice" style={{ marginTop: 12 }}>
+              Fill the remaining details above, then press <strong>Confirm &amp; continue to pay</strong>.
             </div>
           )}
           {trend && trend.series.length > 1 && (
