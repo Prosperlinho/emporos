@@ -204,10 +204,17 @@ export default function SupplierPortal() {
       <header className="topbar">
         <Link className="brand" href="/"><LogoMark size={26} /><span>emporos</span></Link>
         <div className="row" style={{ gap: 10, alignItems: "center" }}>
-          <Link href="/app" className="topbar-help" title="Buy portal">Buy</Link>
-          <span className="badge">Supplier portal</span>
+          <Link href="/docs" className="topbar-help" title="How Emporos works">Help</Link>
+          <span className="badge">My store</span>
         </div>
       </header>
+      <nav className="bottom-nav" aria-label="App">
+        <Link href="/app"><span className="icon" aria-hidden="true">?</span>Buy</Link>
+        <Link href="/app/orders"><span className="icon" aria-hidden="true">?</span>Orders</Link>
+        <Link href="/app/suppliers"><span className="icon" aria-hidden="true">?</span>Suppliers</Link>
+        <Link href="/supplier" aria-current="page"><span className="icon" aria-hidden="true">?</span>My store</Link>
+        <Link href="/app/settings"><span className="icon" aria-hidden="true">?</span>Account</Link>
+      </nav>
       <main className="shell">
         <section className="page-head">
           <p className="eyebrow" style={{ marginBottom: 6 }}>SELLER WORKSPACE</p>

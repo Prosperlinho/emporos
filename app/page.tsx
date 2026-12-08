@@ -18,7 +18,7 @@ export default function Landing() {
         <LogoMark size={28} />
         <span>Payments on Celo are final. Verify supplier wallets.</span>
         <nav>
-          <Link href="/supplier">Suppliers</Link>
+          <Link href="/supplier">Sell on Emporos</Link>
           <Link href="/agents">Agents</Link>
           <Link href="/docs">Docs</Link>
           <Link href="/login">Sign in</Link>

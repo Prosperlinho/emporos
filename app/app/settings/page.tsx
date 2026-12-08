@@ -319,10 +319,19 @@ export default function SettingsPage() {
 
   return (
     <>
-      <section className="page-head">
+            <section className="page-head">
         <h1>Account</h1>
-        
+        <p>Manage your shop profile, spending rules, auto-pay, and agent identity.</p>
       </section>
+
+      <nav className="row" style={{ gap: 8, flexWrap: "wrap", margin: "0 0 14px" }} aria-label="Account sections">
+        <a className="btn small" href="#profile">Profile</a>
+        <a className="btn small" href="#rules">Spending limit</a>
+        <a className="btn small" href="#agent">Auto-pay</a>
+        <a className="btn small" href="#identity">Agent ID</a>
+        <a className="btn small" href="/app/admin/escrow">Escrow admin</a>
+        <Link className="btn small" href="/app/add-money">Add money</Link>
+      </nav>
 
       <section className="panel" id="profile">
         <h2>Your shop</h2>
@@ -522,7 +531,7 @@ export default function SettingsPage() {
         <section className="panel" id="agent-id-fee-pool">
           <h2>Agent ID CELO fee pool</h2>
           <p className="sub">Emporos can use this pool to cover only the live-quoted CELO fee shortfall when a business activates auto-pay or registers its Agent ID. The lifetime subsidy cap is per business.</p>
-          {sponsorPoolLoading ? <p className="small muted">Loading pool…</p> : sponsorPoolError ? (
+          {sponsorPoolLoading? <p className="small muted">Loading…</p> : sponsorPoolError ? (
             <div className="notice error">{sponsorPoolError}</div>
           ) : sponsorPool?.configured ? (
             <dl className="kv" style={{ marginTop: 10 }}>

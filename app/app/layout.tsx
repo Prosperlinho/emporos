@@ -10,11 +10,11 @@ import { useApp } from "@/components/AppContext.tsx";
 import { Balances } from "@/components/Balances.tsx";
 
 const NAV = [
-  { href: "/app", label: "Buy", icon: "🛒" },
-  { href: "/app/orders", label: "Orders", icon: "📦" },
-  { href: "/app/suppliers", label: "Suppliers", icon: "🏪" },
-  { href: "/supplier", label: "Sell", icon: "💰" },
-  { href: "/app/settings", label: "Account", icon: "⚙️" },
+  { href: "/app", label: "Buy", icon: "?" },
+  { href: "/app/orders", label: "Orders", icon: "?" },
+  { href: "/app/suppliers", label: "Suppliers", icon: "?" },
+  { href: "/supplier", label: "My store", icon: "?" },
+  { href: "/app/settings", label: "Account", icon: "?" },
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -63,7 +63,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         ))}
       </nav>
       <main className="shell">
-        {!ready ? <p className="muted" style={{ marginTop: 24 }}>Loading…</p> : children}
+        {!ready ? <p className="muted" style={{ marginTop: 24 }}>Loading?</p> : children}
       </main>
     </>
   );
