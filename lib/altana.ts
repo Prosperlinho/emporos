@@ -250,10 +250,15 @@ function requiredNativeBalance(
 ): bigint {
   const payer = getAddress(walletAddress).toLowerCase();
   const matching = balances.filter((balance) => balance.address.toLowerCase() === payer && balance.token.toLowerCase() === nativeToken.toLowerCase());
-  if (!matching.length || matching.some((balance) => balance.reason)) {
-    throw new Error("Altana could not quote the CELO balance needed for this action. Nothing was sent.");
+  if (!matching.length) {
+    // Fallback: request a small amount; server only sends the actual on-chain shortfall.
+    return parseEther("0.02");
   }
-  return matching.reduce((total, balance) => total + balance.needed, 0n);
+  // Don't throw on `reason` (often "insufficient balance") — that's why we're sponsoring.
+  const needed = matching.reduce((total, balance) => total + balance.needed, 0n);
+  // If quote reports 0 but also flagged a reason, use fallback so we still top up.
+  if (needed === 0n && matching.some((balance) => balance.reason)) return parseEther("0.02");
+  return needed > 0n ? needed : parseEther("0.01");
 }
 
 async function sponsorCeloShortfall(neededWei: bigint): Promise<void> {
