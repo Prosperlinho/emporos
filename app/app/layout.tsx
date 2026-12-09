@@ -4,7 +4,7 @@ import { LogoMark } from "@/components/Logo.tsx";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAccount } from "wagmi";
 import { useApp } from "@/components/AppContext.tsx";
 import { Balances } from "@/components/Balances.tsx";

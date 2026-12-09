@@ -48,6 +48,17 @@ const DEMO_EXAMPLES: Record<string, string> = {
 
 export default function AgentPage() {
   const { store, business, setBusiness } = useApp();
+  const [demo] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      const fromUrl = new URLSearchParams(window.location.search).get("demo") === "1";
+      if (fromUrl) window.sessionStorage.setItem("emporos.demo", "1");
+      return fromUrl || window.sessionStorage.getItem("emporos.demo") === "1";
+    } catch { return false; }
+  });
+  const [demoLang, setDemoLang] = useState<keyof typeof DEMO_EXAMPLES>("English");
+  const [demoStep, setDemoStep] = useState<"idle"|"matched"|"locked"|"confirmed"|"released">("idle");
+  const [demoOrderId] = useState(() => "DEMO-" + Math.floor(10000 + Math.random() * 90000));
   const { pay, steps, running, ownerConnected } = usePayOrder();
   const publicClient = useCeloPublicClient();
 
@@ -76,10 +87,14 @@ export default function AgentPage() {
   const [startingGroup, setStartingGroup] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const readiness = liveReadiness();
+  const readiness = demo ? [] : liveReadiness();
   const setup = setupSteps(business);
   // Live shops can search before setup is done, but nothing is paid until all four steps are complete.
   const setupDone = setup.every((s) => s.done);
+  const effectiveBusiness = business ?? (demo ? {
+    id: "demo-business", name: "My Shop (Demo)", location: "Lagos", defaultCurrency: "cNGN",
+    rules: { maxPerOrder: "200000", periodCap: "500000", period: "weekly", requireApprovedSupplier: false, approvedSupplierIds: [] },
+  } as any : null);
   const watchedTarget = trend ? business?.watches?.find((w) => w.item === trend.item)?.target : undefined;
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
@@ -147,26 +162,30 @@ export default function AgentPage() {
             supplierName: sup.name,
             supplierWallet: sup.wallet as `0x${string}`,
             supplierVerified: sup.verified,
+            itemName: request.item,
+            unit: "unit",
             unitPrice,
             deliveryFee: "0",
             total,
             deliveryDays: sup.delivery,
             stock: sup.stock,
-            area: sup.area,
+            matchScore: 100 - i * 5,
+            eligible: true,
+            failures: [] as string[],
             score: 100 - i * 8 - sup.price / 2000,
             quantity: qty,
           };
         }).sort((a,b)=>Number(a.total)-Number(b.total));
-        const best = ranked[0];
+        const best = ranked[0] ?? null;
         recommendation = {
           best,
           ranked,
-          reasons: [
+          reasons: best ? [
             `Best match found for "${request.item}"${partial.quantity ? ` (qty ${partial.quantity})` : ""}.`,
-            `${formatNaira(best.total)} total (${formatNaira(best.unitPrice)} × ${best.quantity}).`,
+            `${formatNaira(best.total)} total (${formatNaira(best.unitPrice)} ? ${best.quantity}).`,
             `Supplier: ${best.supplierName}${best.supplierVerified ? " (verified)" : ""}. ${best.stock} in stock, delivers in ${best.deliveryDays} day(s).`,
             missingNow.length > 0 ? "Confirm or edit the details, then continue to pay." : "You can simulate the escrow flow in demo mode.",
-          ],
+          ] : ["No suppliers found for this item yet."],
         };
       } else {
         const [products, suppliers, realOrders] = await Promise.all([store.listProducts(), store.listSuppliers(), store.listOrders()]);
