@@ -220,6 +220,7 @@ export default function AgentPage() {
       if (demo || guestMode) {
         const demoOrder: Order = {
           id: demoOrderId,
+          businessId: biz.id || "demo-business",
           status: check.withinRules ? "quoted" : "awaiting_approval",
           request,
           chosen: recommendation.best,
@@ -228,7 +229,6 @@ export default function AgentPage() {
           ruleCheck: check,
           amount: recommendation.best.total,
           createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
         } as Order;
         setOrder(demoOrder);
         setDemoStep("matched");
