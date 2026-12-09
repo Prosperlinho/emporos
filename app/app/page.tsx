@@ -336,7 +336,7 @@ export default function AgentPage() {
           <SetupChecklist steps={setup} />
         </details>
       )}
-      {!demo && setupDone && <SetupChecklist steps={setup} />
+      {!demo && setupDone && <SetupChecklist steps={setup} />}
       {!rec && !fields && <GroupsNear />}
       {!rec && !fields && (
         <HomeCards
