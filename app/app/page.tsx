@@ -32,6 +32,20 @@ const FIELD_LABEL: Record<keyof PurchaseRequest, string> = {
 
 const AUTO_PAY_SECONDS = 5;
 
+const DEMO_SUPPLIERS = [
+  { id: "demo-s1", name: "Mama T Foods", area: "Lekki, Lagos", verified: true, wallet: "0x1111111111111111111111111111111111111111", rating: 4.8, deals: 124, delivery: 1, price: 42000, stock: 30 },
+  { id: "demo-s2", name: "Okey Wholesale", area: "Yaba, Lagos", verified: true, wallet: "0x2222222222222222222222222222222222222222", rating: 4.6, deals: 89, delivery: 2, price: 40500, stock: 18 },
+  { id: "demo-s3", name: "Amina Provisions", area: "Surulere, Lagos", verified: false, wallet: "0x3333333333333333333333333333333333333333", rating: 4.4, deals: 41, delivery: 1, price: 44000, stock: 50 },
+] as const;
+
+const DEMO_EXAMPLES: Record<string, string> = {
+  English: "I need 2 bags of rice 50kg in Lekki, budget 90,000, deliver in 2 days.",
+  Pidgin: "Abeg find 2 bags of rice for Lekki, budget 90k, deliver tomorrow.",
+  Yoruba: "Mo fẹ ra apo iresi 50kg meji ni Lekki, owo mi ko kọja ₦90,000, ki o de laarin ọjọ meji.",
+  Igbo: "Chọta m akpa osikapa 50kg abụọ na Lekki, ego m bụ ₦90,000, bịa n’ụbọchị abụọ.",
+  Hausa: "Nemo min buhun shinkafa 50kg guda 2 a Lekki, kasafin kuɗi ₦90,000, a kawo cikin kwana 2.",
+};
+
 export default function AgentPage() {
   const { store, business, setBusiness } = useApp();
   const { pay, steps, running, ownerConnected } = usePayOrder();
@@ -102,7 +116,12 @@ export default function AgentPage() {
 
   async function findSuppliers(partial: Partial<PurchaseRequest>) {
     reset();
-    if (!business) return setError("Set up your business profile in Settings first.");
+    setDemoStep("idle");
+    const biz = effectiveBusiness ?? {
+      id: "guest", name: "My Shop", area: "Lagos", rules: { maxSpendPerOrder: "200000", maxSpendPerDay: "500000", approvedSupplierIds: [] },
+      agent: { enabled: false, autoPayEnabled: false, approvedSupplierIds: [], allowlist: [], dailyCap: "0", perTxCap: "0" },
+    } as any;
+    const guestMode = !effectiveBusiness;
     const item = partial.item?.trim();
     if (!item) return setError("Tell me the product name first.");
     // Allow product-only discovery. Missing details default for search; user confirms before paying.
@@ -115,36 +134,77 @@ export default function AgentPage() {
     };
     const missingNow = missingFields(partial);
     try {
-      const [products, suppliers, orders] = await Promise.all([store.listProducts(), store.listSuppliers(), store.listOrders()]);
-      const tracks = await loadTracks(suppliers.map((s) => s.walletAddress).filter(Boolean));
-      const recommendation = recommend(request, products, suppliers, tracks);
-      if (missingNow.length > 0 && recommendation.best) {
-        const best = recommendation.best;
-        recommendation.reasons = [
-          `Best match found for "${request.item}"${partial.quantity ? ` (qty ${partial.quantity})` : ""}.`,
-          `${formatNaira(best.total)} total (${formatNaira(best.unitPrice)} ? ${best.quantity} + ${formatNaira(best.deliveryFee)} delivery).`,
-          `Supplier: ${best.supplierName}${best.supplierVerified ? " (verified)" : ""}. ${best.stock} in stock, delivers in ${best.deliveryDays} day(s).`,
-          "Confirm or edit the details, then continue to pay.",
-        ];
+      let recommendation: Recommendation;
+      let orders: Order[] = [];
+      if (demo) {
+        const qty = request.quantity;
+        const ranked = DEMO_SUPPLIERS.map((sup, i) => {
+          const unitPrice = String(sup.price);
+          const total = String(sup.price * qty);
+          return {
+            productId: "demo-p-" + (i + 1),
+            supplierId: sup.id,
+            supplierName: sup.name,
+            supplierWallet: sup.wallet as `0x${string}`,
+            supplierVerified: sup.verified,
+            unitPrice,
+            deliveryFee: "0",
+            total,
+            deliveryDays: sup.delivery,
+            stock: sup.stock,
+            area: sup.area,
+            score: 100 - i * 8 - sup.price / 2000,
+            quantity: qty,
+          };
+        }).sort((a,b)=>Number(a.total)-Number(b.total));
+        const best = ranked[0];
+        recommendation = {
+          best,
+          ranked,
+          reasons: [
+            `Best match found for "${request.item}"${partial.quantity ? ` (qty ${partial.quantity})` : ""}.`,
+            `${formatNaira(best.total)} total (${formatNaira(best.unitPrice)} × ${best.quantity}).`,
+            `Supplier: ${best.supplierName}${best.supplierVerified ? " (verified)" : ""}. ${best.stock} in stock, delivers in ${best.deliveryDays} day(s).`,
+            missingNow.length > 0 ? "Confirm or edit the details, then continue to pay." : "You can simulate the escrow flow in demo mode.",
+          ],
+        };
+      } else {
+        const [products, suppliers, realOrders] = await Promise.all([store.listProducts(), store.listSuppliers(), store.listOrders()]);
+        orders = realOrders;
+        const tracks = await loadTracks(suppliers.map((s) => s.walletAddress).filter(Boolean));
+        recommendation = recommend(request, products, suppliers, tracks);
+        if (missingNow.length > 0 && recommendation.best) {
+          const best = recommendation.best;
+          recommendation.reasons = [
+            `Best match found for "${request.item}"${partial.quantity ? ` (qty ${partial.quantity})` : ""}.`,
+            `${formatNaira(best.total)} total (${formatNaira(best.unitPrice)} ? ${best.quantity} + ${formatNaira(best.deliveryFee)} delivery).`,
+            `Supplier: ${best.supplierName}${best.supplierVerified ? " (verified)" : ""}. ${best.stock} in stock, delivers in ${best.deliveryDays} day(s).`,
+            "Confirm or edit the details, then continue to pay.",
+          ];
+        }
       }
       setRec(recommendation);
       setTrend(null);
-      void store.priceTrend(request.item).then(setTrend, () => setTrend(null));
+      if (!demo) void store.priceTrend(request.item).then(setTrend, () => setTrend(null));
       // Buy together: open groups for this item and area, or a bulk offer to start one.
       setGroupsHere([]);
       setStartOffer(null);
       setStartedGroup(null);
-      void store.listGroups().then((groups) => {
-        const here = groups.filter(
-          (g) =>
-            g.status === "open" &&
-            itemMatchScore(request.item, g.item) >= MIN_MATCH &&
-            (request.deliveryArea === "nationwide" || g.area.toLowerCase().includes(request.deliveryArea.toLowerCase()) || request.deliveryArea.toLowerCase().includes(g.area.toLowerCase())),
-        );
-        setGroupsHere(here);
-        const offer = suggestGroupStart(request, products, suppliers, (p) => itemMatchScore(request.item, p.name) >= MIN_MATCH && (request.deliveryArea === "nationwide" || servesArea(p, request.deliveryArea)));
-        setStartOffer(offer && !here.some((g) => g.productId === offer.product.id) ? offer : null);
-      }, () => undefined);
+      if (!demo) {
+        void store.listGroups().then(async (groups) => {
+          const products = await store.listProducts();
+          const suppliers = await store.listSuppliers();
+          const here = groups.filter(
+            (g) =>
+              g.status === "open" &&
+              itemMatchScore(request.item, g.item) >= MIN_MATCH &&
+              (request.deliveryArea === "nationwide" || g.area.toLowerCase().includes(request.deliveryArea.toLowerCase()) || request.deliveryArea.toLowerCase().includes(g.area.toLowerCase())),
+          );
+          setGroupsHere(here);
+          const offer = suggestGroupStart(request, products, suppliers, (p) => itemMatchScore(request.item, p.name) >= MIN_MATCH && (request.deliveryArea === "nationwide" || servesArea(p, request.deliveryArea)));
+          setStartOffer(offer && !here.some((g) => g.productId === offer.product.id) ? offer : null);
+        }, () => undefined);
+      }
       if (!recommendation.best) return;
 
       // Don't auto-pay or create a payable order until required details are confirmed.
@@ -154,8 +214,27 @@ export default function AgentPage() {
         return;
       }
 
-      const check = checkRules({ quote: recommendation.best, rules: business.rules, orders, agent: business.agent });
+      const check = checkRules({ quote: recommendation.best, rules: biz.rules, orders, agent: biz.agent });
       setRuleCheck(check);
+
+      if (demo || guestMode) {
+        const demoOrder: Order = {
+          id: demoOrderId,
+          status: check.withinRules ? "quoted" : "awaiting_approval",
+          request,
+          chosen: recommendation.best,
+          alternatives: recommendation.ranked.filter((q) => q.productId !== recommendation.best!.productId),
+          reasons: recommendation.reasons,
+          ruleCheck: check,
+          amount: recommendation.best.total,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        } as Order;
+        setOrder(demoOrder);
+        setDemoStep("matched");
+        return;
+      }
+
       const created = await store.createOrder({
         status: check.withinRules ? "quoted" : "awaiting_approval",
         request,
@@ -245,7 +324,19 @@ export default function AgentPage() {
         <p>Item, quantity, budget, place, deadline.</p>
       </section>
 
-      <SetupChecklist steps={setup} />
+      {demo && (
+        <div className="notice" style={{ marginTop: 12, borderColor: "rgba(224,194,122,0.35)", background: "rgba(224,194,122,0.06)" }}>
+          <strong>Demo mode</strong> — try the full flow without signing in. Search suppliers, see a match, and simulate escrow. <span className="muted">Connect a wallet only when you want to place a real order.</span>
+        </div>
+      )}
+      {!demo && !setupDone && (
+        <details className="panel" style={{ marginTop: 12 }}>
+          <summary style={{ cursor: "pointer", fontWeight: 650 }}>Setup for real orders (optional now)</summary>
+          <p className="small muted" style={{ marginTop: 8, marginBottom: 10 }}>You can explore and compare suppliers now. Complete these only when you want to place a real paid order.</p>
+          <SetupChecklist steps={setup} />
+        </details>
+      )}
+      {!demo && setupDone && <SetupChecklist steps={setup} />
       {!rec && !fields && <GroupsNear />}
       {!rec && !fields && (
         <HomeCards
@@ -437,28 +528,28 @@ export default function AgentPage() {
         <section className={`panel ${order.status === "failed" ? "error" : ruleCheck.withinRules ? "accent" : "warn"}`}>
           {order.status === "paid" || order.status === "delivered" ? (
             <>
-              <h2>Paid {formatNaira(order.amount)} to {order.chosen.supplierName}</h2>
+              <h2>{(demo || !business) ? "Payment released (preview)" : `Paid ${formatNaira(order.amount)} to ${order.chosen.supplierName}`}</h2>
               <p className="sub">
-                {order.paidBy === "agent" ? "Paid automatically, within your limit." : "You approved this payment."}
+                {(demo || !business) ? "This is a simulated receipt. No real money was sent." : (order.paidBy === "agent" ? "Paid automatically, within your limit." : "You approved this payment.")}
               </p>
-              <StepList steps={steps} />
+              {!demo && <StepList steps={steps} />}
               {order.paidBy === "owner" && business && !business.rules.approvedSupplierIds.includes(order.chosen.supplierId) && (
                 <button className="btn block" type="button" style={{ marginTop: 14 }} onClick={() => void trustSupplier()}>
                   Trust {order.chosen.supplierName} for automatic payments
                 </button>
               )}
               <div className="row" style={{ marginTop: 14 }}>
-                <Link className="btn primary" href={`/app/orders/${order.id}`}>View receipt</Link>
-                <button className="btn" type="button" onClick={() => { setText(""); setFields(null); reset(); }}>New request</button>
+                {!demo && <Link className="btn primary" href={`/app/orders/${order.id}`}>View receipt</Link>}
+                <button className="btn primary" type="button" onClick={() => { setText(""); setFields(null); reset(); setDemoStep("idle"); }}>New request</button>
               </div>
             </>
           ) : running || order.status === "paying" ? (
             <>
-              <h2>Paying {order.chosen.supplierName}…</h2>
+              <h2>Paying {order.chosen.supplierName}...</h2>
               <p className="sub">{order.paidBy === "owner" ? "Confirm with your fingerprint or wallet." : "This takes a few seconds."}</p>
               <StepList steps={steps} />
             </>
-          ) : ruleCheck.withinRules && countdown !== null ? (
+          ) : ruleCheck.withinRules && countdown !== null && !demo ? (
             <>
               <h2>Paying automatically in {countdown}s</h2>
               <p className="sub">{formatNaira(order.amount)} cNGN to {order.chosen.supplierName}.</p>
@@ -475,20 +566,79 @@ export default function AgentPage() {
               {order.error && <div className="notice error" style={{ margin: "10px 0" }}>{order.error}</div>}
               {order.status === "failed" && steps.some((s) => s.status !== "pending") && <StepList steps={steps} />}
               <div className="stack" style={{ marginTop: 12 }}>
-                <button
-                  className="btn primary block"
-                  type="button"
-                  disabled={readiness.length > 0 || !setupDone || !ownerConnected}
-                  onClick={() => void runPayment(order, "owner")}
-                >
-                  Approve &amp; pay {formatNaira(order.amount)}
-                </button>
-                {!setupDone && <p className="small muted">Finish setup above to unlock payments.</p>}
-                {setupDone && !ownerConnected && <p className="small muted">Connect your wallet to approve.</p>}
-                <Link className="btn block" href={`/app/orders/${order.id}`}>Save for later</Link>
+                {(demo || !business) ? (
+                  <>
+                    <button className="btn primary block" type="button" onClick={() => { setDemoStep("locked"); setOrder({ ...order, status: "escrow_locked" as any }); }}>
+                      Simulate escrow lock ({formatNaira(order.amount)})
+                    </button>
+                    <p className="small muted">Preview only: no real money is locked or sent.{!demo && !business ? " Set up your shop profile when you are ready to place a real order." : ""}</p>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      className="btn primary block"
+                      type="button"
+                      disabled={readiness.length > 0 || !setupDone || !ownerConnected}
+                      onClick={() => void runPayment(order, "owner")}
+                    >
+                      Approve &amp; pay {formatNaira(order.amount)}
+                    </button>
+                    {!setupDone && <p className="small muted">Finish setup to unlock real payments. You can still compare suppliers now.</p>}
+                    {setupDone && !ownerConnected && <p className="small muted">Connect your wallet to approve a real payment.</p>}
+                    <Link className="btn block" href={`/app/orders/${order.id}`}>Save for later</Link>
+                  </>
+                )}
               </div>
             </>
           )}
+        </section>
+      )}
+
+      {(order || demo) && (
+        <section className="panel">
+          <div className="row between" style={{ alignItems: "flex-start", gap: 10 }}>
+            <div>
+              <h2 style={{ marginBottom: 4 }}>Order timeline</h2>
+              <p className="sub" style={{ margin: 0 }}>{demo ? "Sample escrow flow for a safe restock order." : "Track where this order is."}</p>
+            </div>
+            {demo && <span className="badge">Sample</span>}
+          </div>
+          <div className="stack" style={{ marginTop: 12 }}>
+            {[
+              { key: "placed", label: "Order placed", detail: order ? `${order.request.quantity} × ${order.request.item}` : "Your request is captured." },
+              { key: "locked", label: "Escrow locked", detail: "Payment is held safely in cNGN escrow." },
+              { key: "confirmed", label: "Goods confirmed", detail: "You confirm the delivery is correct." },
+              { key: "released", label: "Payment released", detail: "Supplier gets paid after confirmation." },
+            ].map((step, idx) => {
+              const activeIdx = demoStep === "released" ? 3 : demoStep === "confirmed" ? 2 : demoStep === "locked" ? 1 : order ? 0 : -1;
+              const done = idx <= activeIdx;
+              const current = idx === activeIdx;
+              return (
+                <div key={step.key} className="row" style={{ alignItems: "flex-start", gap: 12, opacity: done ? 1 : 0.55 }}>
+                  <span className={`badge ${done ? "green" : ""}`} style={{ minWidth: 28, justifyContent: "center" }}>{done ? "✓" : idx + 1}</span>
+                  <div>
+                    <div className="item-title" style={{ fontWeight: current ? 700 : 600 }}>{step.label}{current ? " (current)" : ""}</div>
+                    <div className="small muted">{step.detail}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {demo && order && demoStep === "locked" && (
+            <div className="row" style={{ marginTop: 14 }}>
+              <button className="btn primary" type="button" onClick={() => { setDemoStep("released"); setOrder({ ...order, status: "paid" as any, paidBy: "owner" as any }); }}>Confirm goods arrived (demo)</button>
+              <button className="btn" type="button" onClick={() => { setDemoStep("idle"); setOrder({ ...order, status: "disputed" as any }); }}>Simulate delivery issue</button>
+            </div>
+          )}
+          {demo && order?.status === ("disputed" as any) && (
+            <div className="notice warn" style={{ marginTop: 14 }}>
+              <strong>Delivery issue simulated.</strong> Escrow would be frozen while the case is reviewed. If delivery failed, the buyer gets a refund.
+            </div>
+          )}
+          <div className="notice" style={{ marginTop: 14 }}>
+            <strong>What happens if delivery fails?</strong>
+            <p className="small muted" style={{ margin: "6px 0 0" }}>The money stays locked in escrow. The order can be paused for review, and if the delivery is not confirmed, the buyer is refunded. The supplier is paid only after you confirm goods arrived.</p>
+          </div>
         </section>
       )}
     </>

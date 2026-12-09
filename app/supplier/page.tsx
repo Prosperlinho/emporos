@@ -17,6 +17,14 @@ const emptyProduct = { name: "", unit: "", unitPrice: "", deliveryFee: "0", stoc
 
 export default function SupplierPortal() {
   const { ready, user, store } = useApp();
+  const [demo] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      const fromUrl = new URLSearchParams(window.location.search).get("demo") === "1";
+      if (fromUrl) window.sessionStorage.setItem("emporos.demo", "1");
+      return fromUrl || window.sessionStorage.getItem("emporos.demo") === "1";
+    } catch { return false; }
+  });
   const [mine, setMine] = useState<Supplier[]>([]);
   const [selected, setSelected] = useState<string>("");
   const [products, setProducts] = useState<Product[]>([]);
@@ -33,7 +41,7 @@ export default function SupplierPortal() {
   const [savedPayoutCredential, setSavedPayoutCredential] = useState<boolean | null>(null);
   const pendingPayoutKey = user ? `emporos.supplier.pendingPayout.${user.id}` : "";
 
-  const needsLogin = !user;
+  const needsLogin = !user && !demo;
 
   const load = useCallback(async () => {
     if (needsLogin) return;
@@ -198,6 +206,97 @@ export default function SupplierPortal() {
 
   const inStock = products.filter((p) => p.stock > 0).length;
   const outOfStock = products.length - inStock;
+
+  if (demo && !user) {
+    const demoProducts = [
+      { name: "Parboiled rice 50kg", price: "₦42,000", stock: "30 bags", status: "In stock" },
+      { name: "Vegetable oil 25L", price: "₦38,500", stock: "12 kegs", status: "In stock" },
+      { name: "Indomie carton", price: "₦6,200", stock: "8 cartons", status: "Low stock" },
+    ];
+    const demoOrders = [
+      { id: "ORD-1042", item: "Rice 50kg × 4", buyer: "Blessing Stores, Lekki", amount: "₦168,000", status: "Awaiting confirmation" },
+      { id: "ORD-1041", item: "Vegetable oil 25L × 2", buyer: "Kemi Mart, Yaba", amount: "₦77,000", status: "Paid" },
+      { id: "ORD-1040", item: "Indomie carton × 10", buyer: "Uche Shop, Surulere", amount: "₦62,000", status: "Preparing" },
+    ];
+    return (
+      <>
+        <header className="topbar">
+          <Link className="brand" href="/"><LogoMark size={26} /><span>emporos</span></Link>
+          <div className="topbar-right">
+            <span className="badge amber">Demo mode</span>
+            <details className="menu">
+              <summary className="menu-btn" aria-label="Open menu">
+                <span className="menu-icon" aria-hidden="true"><span /><span /><span /></span>
+                <span className="menu-label">Menu</span>
+              </summary>
+              <nav className="menu-panel" aria-label="App menu">
+                <Link href="/app?demo=1" className="menu-item"><span className="menu-item-label">Buy</span><span className="menu-item-note">Find products and pay suppliers</span></Link>
+                <Link href="/supplier?demo=1" aria-current="page" className="menu-item"><span className="menu-item-label">Store</span><span className="menu-item-note">Manage your seller workspace</span></Link>
+                <Link href="/docs" className="menu-item"><span className="menu-item-label">Docs</span><span className="menu-item-note">How Emporos works</span></Link>
+                <Link href="/privacy" className="menu-item"><span className="menu-item-label">Privacy Policy</span><span className="menu-item-note">How your data is handled</span></Link>
+              </nav>
+            </details>
+          </div>
+        </header>
+        <main className="shell">
+          <section className="page-head">
+            <p className="eyebrow" style={{ marginBottom: 6 }}>FOR SUPPLIERS</p>
+            <h1>Supplier dashboard (demo)</h1>
+            <p>See how suppliers receive orders and get paid after delivery is confirmed.</p>
+          </section>
+
+          <section className="grid-3" style={{ marginTop: 0 }}>
+            <div className="panel"><div className="small muted">Pending orders</div><div className="big" style={{ marginTop: 6 }}>3</div></div>
+            <div className="panel"><div className="small muted">Today&apos;s sales</div><div className="big" style={{ marginTop: 6 }}>₦84,000</div></div>
+            <div className="panel"><div className="small muted">Payout status</div><div className="big" style={{ marginTop: 6 }}>Ready</div><div className="small muted">Next payout after confirmation</div></div>
+          </section>
+
+          <section className="panel">
+            <div className="row between"><h2>Inventory</h2><span className="badge">Sample</span></div>
+            <div className="table-wrap">
+              <table className="simple">
+                <thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Status</th></tr></thead>
+                <tbody>
+                  {demoProducts.map((p) => (
+                    <tr key={p.name}><td>{p.name}</td><td>{p.price}</td><td>{p.stock}</td><td><span className={`badge ${p.status === "Low stock" ? "amber" : "green"}`}>{p.status}</span></td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="row between"><h2>Pending orders</h2><span className="badge">Sample</span></div>
+            <ul className="list">
+              {demoOrders.map((o) => (
+                <li key={o.id} className="item">
+                  <div className="row between" style={{ gap: 10 }}>
+                    <div>
+                      <div className="item-title">{o.item}</div>
+                      <div className="small muted">{o.id} · {o.buyer}</div>
+                    </div>
+                    <div style={{ textAlign: "right" }}>
+                      <div><strong>{o.amount}</strong></div>
+                      <span className={`badge ${o.status === "Paid" ? "green" : o.status === "Awaiting confirmation" ? "amber" : ""}`}>{o.status}</span>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="panel accent">
+            <h2>Get paid when delivery is confirmed</h2>
+            <p className="sub">Customers pay into escrow first. You deliver the goods. When the customer confirms, the money is released to you in cNGN.</p>
+            <div className="row" style={{ marginTop: 12 }}>
+              <Link href="/login?role=supplier" className="btn primary">Create supplier account</Link>
+              <Link href="/app?demo=1" className="btn">Try buyer demo</Link>
+            </div>
+          </section>
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
