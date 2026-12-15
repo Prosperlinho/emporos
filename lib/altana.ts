@@ -363,7 +363,18 @@ export async function grantAltanaSession(
       await sponsorCeloShortfall(parseEther("0.05"));
       quote = await c.quoteGrantSession(grantOptions);
     }
-    if (!quote.complete) throw new Error("Altana couldn't quote the CELO fee for activating auto-pay. Check the CELO fee pool in admin settings.");
+    if (!quote.complete) {
+      const reasons = (quote.lines ?? [])
+        .filter((line: { fee?: bigint }) => line.fee === undefined)
+        .map((line: { kind: string; chainId: number; reason?: string; deferred?: boolean }) =>
+          `${line.kind} on ${line.chainId}${line.deferred ? " (deferred)" : ""}${line.reason ? `: ${line.reason}` : ""}`)
+        .join("; ");
+      // Don't abort on an incomplete quote: a deferred or non-Celo leg can
+      // leave a line unpriced while the Celo grant itself is fine. Sponsor
+      // what was quoted and let the grant result speak; its leg reasons are
+      // surfaced below if it truly fails.
+      console.warn("[altana] incomplete grant quote:", reasons || "no leg detail");
+    }
     await sponsorCeloShortfall(requiredNativeBalance(quote.balances, walletAddress, s.NATIVE_TOKEN));
     let result = await c.grantSession(grantOptions);
     if (result.status !== "granted") {
