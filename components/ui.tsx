@@ -24,7 +24,10 @@ export function errorText(error: unknown): string {
   for (const [pattern, friendly] of FRIENDLY) if (pattern.test(raw)) return friendly;
   // Long technical dumps (stack traces, hex, JSON) are cut to their first sentence.
   const first = raw.split(/\n|(?<=\.)\s+(?=[A-Z])|Request Arguments:|Details:|Version:/)[0]!.trim();
-  return first.length > 220 ? `${first.slice(0, 200)}…` : first || "Something went wrong. Try again.";
+  // Keep a trailing "(detail)" — it carries the root cause for fee errors.
+  const detail = /\(([^)]{8,})\)\s*$/.exec(raw.trim())?.[1];
+  const shown = detail && !first.includes(detail) ? `${first} (${detail})` : first;
+  return shown.length > 420 ? `${shown.slice(0, 400)}…` : shown || "Something went wrong. Try again.";
 }
 
 export function TxLink({ hash, label }: { hash?: string | undefined; label?: string }) {

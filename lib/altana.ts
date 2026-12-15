@@ -244,12 +244,26 @@ export async function recoverAltanaWallet(walletAddress?: string): Promise<`0x${
 }
 
 function requiredNativeBalance(
-  balances: readonly { address: string; token: string; needed: bigint; reason?: string }[],
+  balances: readonly {
+    address?: string;
+    payer?: string;
+    token?: string;
+    feeToken?: string;
+    needed: bigint;
+    reason?: string;
+  }[],
   walletAddress: string,
   nativeToken: string,
 ): bigint {
   const payer = getAddress(walletAddress).toLowerCase();
-  const matching = balances.filter((balance) => balance.address.toLowerCase() === payer && balance.token.toLowerCase() === nativeToken.toLowerCase());
+  // Altana quote lines name the payer `payer` and the token `feeToken`;
+  // reading only address/token matched nothing and silently fell back to a
+  // small fixed top-up that could be less than the real relay fee.
+  const matching = balances.filter((balance) => {
+    const who = (balance.address ?? balance.payer ?? "").toLowerCase();
+    const token = (balance.token ?? balance.feeToken ?? "").toLowerCase();
+    return who === payer && token === nativeToken.toLowerCase();
+  });
   if (!matching.length) {
     // Fallback: request a small amount; server only sends the actual on-chain shortfall.
     return parseEther("0.02");
