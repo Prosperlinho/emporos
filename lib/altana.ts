@@ -60,7 +60,7 @@ function friendly(error: unknown): Error {
   }
   if (/NotAllowed|abort|cancel/i.test(message)) return new Error("Cancelled. Tap the button to try again.");
   if (/fee|insufficient|short by|not enough|balance/i.test(message)) {
-    return new Error("This Celo transaction needs CELO for its relay fee. Emporos will request a small top-up from the fee pool when available; otherwise add CELO to your Emporos balance and try again.");
+    return new Error(`This Celo transaction needs CELO for its relay fee, and the fee pool top-up did not cover it. Add a little CELO to your Emporos balance and try again. (${message.slice(0, 200)})`);
   }
   if (/no (passkey|credential)|not found.*passkey|recover/i.test(message)) {
     return new Error("This phone doesn't have the fingerprint for that account. Use the phone you set it up on, or sign in there.");
@@ -328,23 +328,41 @@ export async function grantAltanaSession(
         spend: [{ token: cngn, limit: koboToTokenUnits(toKobo(limits.spendCap), CNGN_DECIMALS), period: limits.period }],
       },
     };
-    let quote = await c.quoteGrantSession(grantOptions);
+    // Sponsor BEFORE quoting/signing: a wallet with no CELO can fail the
+    // quote itself, and the passkey prompt only appears once the grant is
+    // actually submitted — without this, activation died with a relay-fee
+    // error and no fingerprint prompt ever showed.
+    try {
+      await sponsorCeloShortfall(parseEther("0.05"));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      throw new Error(`Could not sponsor CELO fee for activation: ${msg}`);
+    }
+    let quote;
+    try {
+      quote = await c.quoteGrantSession(grantOptions);
+    } catch {
+      await sponsorCeloShortfall(parseEther("0.05"));
+      quote = await c.quoteGrantSession(grantOptions);
+    }
     if (!quote.complete) {
-      // Quote can be incomplete when the wallet has no CELO for fees. Sponsor a small amount, then re-quote.
-      try {
-        await sponsorCeloShortfall(parseEther("0.01"));
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        throw new Error(`Could not sponsor CELO fee for activation: ${msg}`);
-      }
+      await sponsorCeloShortfall(parseEther("0.05"));
       quote = await c.quoteGrantSession(grantOptions);
     }
     if (!quote.complete) throw new Error("Altana couldn't quote the CELO fee for activating auto-pay. Check the CELO fee pool in admin settings.");
     await sponsorCeloShortfall(requiredNativeBalance(quote.balances, walletAddress, s.NATIVE_TOKEN));
-    const result = await c.grantSession(grantOptions);
+    let result = await c.grantSession(grantOptions);
     if (result.status !== "granted") {
-      const failed = result.legs.filter((leg) => leg.status === "FAILED").map((leg) => `${leg.kind} on ${leg.chainId}`);
-      throw new Error(`Altana could not grant the session (${failed.join(", ") || "unknown step"}). Check the CELO fee pool or your Emporos balance.`);
+      // One retry after a further top-up: granting again with the same
+      // session signer is safe (a registered key is not written twice).
+      await sponsorCeloShortfall(parseEther("0.05"));
+      result = await c.grantSession(grantOptions);
+    }
+    if (result.status !== "granted") {
+      const failed = result.legs
+        .filter((leg) => leg.status === "FAILED")
+        .map((leg) => `${leg.kind} on ${leg.chainId}${leg.reason ? `: ${leg.reason}` : ""}${leg.rootRegistration?.reason ? ` (root: ${leg.rootRegistration.reason})` : ""}`);
+      throw new Error(`Altana could not grant the session (${failed.join("; ") || "unknown step"}).`);
     }
     localStorage.setItem(sessionKeyName(businessId), sessionSigner._privateKey);
     localStorage.setItem(sessionName(businessId), JSON.stringify(s.serializeSession(result)));
