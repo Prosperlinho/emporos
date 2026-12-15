@@ -343,34 +343,6 @@ export default function AgentPage() {
         <p>Item, quantity, budget, place, deadline.</p>
       </section>
 
-      {demo && (
-        <div className="notice" style={{ marginTop: 12, borderColor: "rgba(224,194,122,0.35)", background: "rgba(224,194,122,0.06)" }}>
-          <strong>Demo mode</strong> — try the full flow without signing in. Search suppliers, see a match, and simulate escrow. <span className="muted">Connect a wallet only when you want to place a real order.</span>
-        </div>
-      )}
-      {!demo && !setupDone && (
-        <details className="panel" style={{ marginTop: 12 }}>
-          <summary style={{ cursor: "pointer", fontWeight: 650 }}>Setup for real orders (optional now)</summary>
-          <p className="small muted" style={{ marginTop: 8, marginBottom: 10 }}>You can explore and compare suppliers now. Complete these only when you want to place a real paid order.</p>
-          <SetupChecklist steps={setup} />
-        </details>
-      )}
-      {!demo && setupDone && <SetupChecklist steps={setup} />}
-      {!rec && !fields && <GroupsNear />}
-      {!rec && !fields && (
-        <HomeCards
-          onReorder={(sentence) => {
-            setText(sentence);
-            void understand(sentence);
-          }}
-        />
-      )}
-      {readiness.length > 0 && (
-        <div className="notice warn" style={{ marginTop: 12 }}>
-          Payments are off until configured: {readiness.join("; ")}.
-        </div>
-      )}
-
       <section className="panel accent">
         <form onSubmit={(e) => { e.preventDefault(); void understand(); }} className="stack">
           <label className="field">
@@ -400,6 +372,35 @@ export default function AgentPage() {
           )}
         </form>
       </section>
+
+      {demo && (
+        <div className="notice" style={{ marginTop: 12, borderColor: "rgba(224,194,122,0.35)", background: "rgba(224,194,122,0.06)" }}>
+          <strong>Demo mode</strong> — try the full flow without signing in. Search suppliers, see a match, and simulate escrow. <span className="muted">Connect a wallet only when you want to place a real order.</span>
+        </div>
+      )}
+      {!demo && !setupDone && (
+        <details className="panel" style={{ marginTop: 12 }}>
+          <summary style={{ cursor: "pointer", fontWeight: 650 }}>Setup for real orders (optional now)</summary>
+          <p className="small muted" style={{ marginTop: 8, marginBottom: 10 }}>You can explore and compare suppliers now. Complete these only when you want to place a real paid order.</p>
+          <SetupChecklist steps={setup} />
+        </details>
+      )}
+      {!demo && setupDone && <SetupChecklist steps={setup} />}
+      {!rec && !fields && <GroupsNear />}
+      {!rec && !fields && (
+        <HomeCards
+          onReorder={(sentence) => {
+            setText(sentence);
+            void understand(sentence);
+          }}
+        />
+      )}
+      {readiness.length > 0 && (
+        <div className="notice warn" style={{ marginTop: 12 }}>
+          Payments are off until configured: {readiness.join("; ")}.
+        </div>
+      )}
+
 
       {error && <div className="notice error" style={{ marginTop: 12 }}>{error}</div>}
 

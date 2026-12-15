@@ -286,3 +286,14 @@
 @media (min-width:1100px){ .lx-lang-grid{ grid-template-columns:repeat(4,1fr);} }
 .lx-lang-card { padding:20px; border-radius:20px; background:var(--soft); border:1px solid #eceef1; }
 .lx-lang-card p { margin:12px 0 0; font-size:15px; line-height:1.65; color:var(--ink); }
+
+/* ===== Emporos identity: market green + amber over the landing ===== */
+.lx{--slate:#2e7d5b;--soft:#eef6f1;--hair:#d8e8de}
+.lx-pill{background:linear-gradient(135deg,#1f9d6c,#14714c);color:#fff !important;box-shadow:0 12px 30px rgba(31,157,108,.28)}
+.lx-pill:hover{background:linear-gradient(135deg,#25b07a,#17805a)}
+.lx-mark{background:linear-gradient(145deg,#0d2b1e,#14714c)}
+.lx-wordmark{background:linear-gradient(180deg,#2e7d5b 0%,#7fc9a4 48%,#ffffff 94%);-webkit-background-clip:text;background-clip:text}
+.lx-scr-dot{background:#35d99a}
+.lx-scr-row.best{border-color:#35d99a;background:rgba(53,217,154,.09)}
+.lx-scr-pay{background:linear-gradient(135deg,#1f9d6c,#14714c)}
+.lx-glass a:first-child,.lx-glass a:hover{background:#e7f5ec}

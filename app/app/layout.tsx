@@ -86,6 +86,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <main className="shell">
         {!ready && !demo ? <p className="muted" style={{ marginTop: 24 }}>Loading...</p> : children}
       </main>
+      <nav className="bottom-nav" aria-label="Primary">
+        {NAV.slice(0, 4).map((item) => (
+          <Link key={item.href} href={withDemo(item.href)} aria-current={active(item.href) ? "page" : undefined}>
+            <span className="icon" aria-hidden="true">{item.href === "/app" ? "🛒" : item.href === "/app/orders" ? "📦" : item.href === "/app/suppliers" ? "🤝" : "₦"}</span>
+            <span>{item.label}</span>
+          </Link>
+        ))}
+      </nav>
     </>
   );
 }
