@@ -261,15 +261,41 @@ function requiredNativeBalance(
   return needed > 0n ? needed : parseEther("0.01");
 }
 
-async function sponsorCeloShortfall(neededWei: bigint): Promise<void> {
+export async function sponsorCeloShortfall(neededWei: bigint, recipient?: string): Promise<void> {
   const response = await fetch("/api/agent-id-sponsor", {
     method: "POST",
     credentials: "same-origin",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ neededWei: neededWei.toString() }),
+    body: JSON.stringify({ neededWei: neededWei.toString(), ...(recipient ? { recipient } : {}) }),
   });
   const result = await response.json() as { error?: string };
   if (!response.ok) throw new Error(result.error || "The Emporos CELO fee pool could not fund this action.");
+}
+
+/**
+ * Quote an Altana execute and top up the wallet's CELO fee shortfall from the
+ * Emporos pool, so a wallet with cNGN but no CELO can still pay. Every
+ * execute path (agent payment, owner payment, escrow action, withdrawal)
+ * must run this first — sponsoring only activation left payments failing
+ * with "no gas" even when the pool was configured.
+ */
+async function sponsorExecuteFee(
+  c: Awaited<ReturnType<typeof client>>,
+  s: Sdk,
+  opts: Parameters<typeof c.execute>[0],
+): Promise<void> {
+  let quote;
+  try {
+    quote = await c.quoteExecute(opts);
+  } catch {
+    // Quote can fail when the wallet has no CELO for fees. Sponsor a small amount, then re-quote.
+    await sponsorCeloShortfall(parseEther("0.01"));
+    quote = await c.quoteExecute(opts);
+  }
+  if (quote.feeToken?.toLowerCase() !== s.NATIVE_TOKEN.toLowerCase()) {
+    throw new Error("Altana did not return a CELO fee quote. Nothing was sent.");
+  }
+  await sponsorCeloShortfall(quote.fee + quote.value);
 }
 
 /**
@@ -364,11 +390,13 @@ export async function payWithAltana(businessId: string, recipient: string, amoun
   const amount = koboToTokenUnits(toKobo(amountNaira), CNGN_DECIMALS);
   let result;
   try {
-    result = await c.execute({
+    const executeOpts = {
       session,
       feeToken: s.NATIVE_TOKEN,
       calls: paymentCalls(cngn, recipient, amount, escrow),
-    });
+    };
+    await sponsorExecuteFee(c, s, executeOpts);
+    result = await c.execute(executeOpts);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new PaymentError(/limit|spend|exceed|expired|unauthori/i.test(message) ? "reverted" : "unknown", `Altana refused the payment: ${message.slice(0, 300)}`);
@@ -495,12 +523,14 @@ export async function payAsOwnerWithAltana(walletAddress: string, recipient: str
     const { c, admin } = await unlockAdmin(walletAddress);
     const s = await sdk();
     const amount = koboToTokenUnits(toKobo(amountNaira), CNGN_DECIMALS);
-    result = await c.execute({
+    const executeOpts = {
       wallet: admin,
       signer: admin.signer,
       feeToken: s.NATIVE_TOKEN,
       calls: paymentCalls(cngn, recipient, amount, escrow),
-    });
+    };
+    await sponsorExecuteFee(c, s, executeOpts);
+    result = await c.execute(executeOpts);
   } catch (error) {
     const e = friendly(error);
     throw new PaymentError(/cancel/i.test(e.message) ? "rejected" : "unknown", e.message);
@@ -524,12 +554,14 @@ export async function escrowActionWithAltana(
   try {
     const { c, admin } = await unlockAdmin(walletAddress);
     const s = await sdk();
-    result = await c.execute({
+    const executeOpts = {
       wallet: admin,
       signer: admin.signer,
       feeToken: s.NATIVE_TOKEN,
       calls: [{ to: ESCROW_ADDRESS, value: 0n, data: encodeEscrow[action](orderKey) }],
-    });
+    };
+    await sponsorExecuteFee(c, s, executeOpts);
+    result = await c.execute(executeOpts);
   } catch (error) {
     throw friendly(error);
   }

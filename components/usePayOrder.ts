@@ -97,6 +97,15 @@ export function usePayOrder() {
           onStep(id, patch);
         };
         try {
+          // Connected-wallet payments get the same gas sponsorship as the
+          // Emporos balance: top up CELO from the pool before paying, so a
+          // wallet holding cNGN but no CELO isn't told to go buy gas.
+          const celoBalance = await publicClient.getBalance({ address: signer.account.address });
+          if (celoBalance < 5_000_000_000_000_000n) {
+            onStep("check", { status: "active", detail: "Covering your network fee" });
+            const { sponsorCeloShortfall } = await import("@/lib/altana.ts");
+            await sponsorCeloShortfall(20_000_000_000_000_000n, signer.account.address);
+          }
           const result = await payInCngn({
             signer,
             publicClient,

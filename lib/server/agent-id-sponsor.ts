@@ -87,10 +87,37 @@ export async function sponsorAgentIdFee(user: SessionUser, input: unknown) {
       : undefined,
   );
   const business = await getBusiness(user);
-  if (!business?.id || !business.altanaWallet) {
+  if (!business?.id) {
     throw new HttpError(400, "Create and save your Emporos balance before requesting a CELO fee top-up.");
   }
-  const recipient = getAddress(business.altanaWallet) as Address;
+  // The pool may fund any wallet this business legitimately pays from: the
+  // passkey Emporos balance, the owner's connected wallet, or the agent
+  // wallet. Anything else is refused so the pool can't be drained to
+  // arbitrary addresses. Default stays the Emporos balance.
+  const requestedRecipient =
+    typeof input === "object" && input !== null && "recipient" in input
+      ? (input as { recipient?: unknown }).recipient
+      : undefined;
+  const allowedRecipients = [business.altanaWallet, business.ownerWallet, business.agent?.address]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => getAddress(value).toLowerCase());
+  let recipient: Address;
+  if (typeof requestedRecipient === "string" && requestedRecipient) {
+    let normalized: string;
+    try {
+      normalized = getAddress(requestedRecipient).toLowerCase();
+    } catch {
+      throw new HttpError(400, "The CELO fee recipient is not a valid wallet address.");
+    }
+    if (!allowedRecipients.includes(normalized)) {
+      throw new HttpError(403, "CELO fee sponsorship only covers wallets saved on your Emporos business profile.");
+    }
+    recipient = getAddress(requestedRecipient) as Address;
+  } else if (business.altanaWallet) {
+    recipient = getAddress(business.altanaWallet) as Address;
+  } else {
+    throw new HttpError(400, "Create and save your Emporos balance before requesting a CELO fee top-up.");
+  }
   const chain = publicClient();
   const balanceWei = await chain.getBalance({ address: recipient });
   const amountWei = nativeFeeShortfall(requestedWei, balanceWei);
@@ -102,6 +129,13 @@ export async function sponsorAgentIdFee(user: SessionUser, input: unknown) {
     requireAttribution();
   } catch {
     throw new HttpError(503, "The Celo attribution tag is not configured. No pool transfer was made.");
+  }
+  const poolBalanceWei = await chain.getBalance({ address: config.account.address });
+  if (poolBalanceWei < amountWei) {
+    throw new HttpError(
+      503,
+      `The Emporos CELO fee pool is empty. Fund ${config.account.address} with CELO on Celo mainnet, then try again.`,
+    );
   }
   const sql = await db();
   const [existing] = await sql`
@@ -130,9 +164,9 @@ export async function sponsorAgentIdFee(user: SessionUser, input: unknown) {
     where business_id = ${business.id} or user_id = ${user.id}
     limit 1`;
   const alreadySponsoredWei = fresh && String(fresh.status) === "confirmed" ? BigInt(String(fresh.amount_wei)) : 0n;
-  if (fresh && String(fresh.status) === "confirmed" && String(fresh.recipient).toLowerCase() !== recipient.toLowerCase()) {
-    throw new HttpError(409, "This business has already used its CELO pool allowance for a different wallet.");
-  }
+  // A business may split its capped allowance across its own saved wallets
+  // (Emporos balance, owner wallet, agent wallet); the cap is what protects
+  // the pool, not pinning sponsorship to the first recipient.
   if (!isWithinSponsorCap(alreadySponsoredWei, amountWei, config.maxWei)) {
     throw new HttpError(409, `This account's CELO pool allowance is exhausted. The per-business cap is ${formatEther(config.maxWei)} CELO.`);
   }
@@ -152,7 +186,7 @@ export async function sponsorAgentIdFee(user: SessionUser, input: unknown) {
           transaction_hash = null,
           updated_at = now()
       where (
-          (agent_id_sponsor_claims.status = 'confirmed' and agent_id_sponsor_claims.recipient = excluded.recipient
+          (agent_id_sponsor_claims.status = 'confirmed'
             and agent_id_sponsor_claims.amount_wei + excluded.amount_wei <= ${config.maxWei.toString()}::numeric)
           or (agent_id_sponsor_claims.status <> 'confirmed' and (agent_id_sponsor_claims.transaction_hash is null or agent_id_sponsor_claims.transaction_hash = '')
             and excluded.amount_wei <= ${config.maxWei.toString()}::numeric)
