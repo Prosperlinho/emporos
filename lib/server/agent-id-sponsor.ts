@@ -134,7 +134,7 @@ export async function sponsorAgentIdFee(user: SessionUser, input: unknown) {
   if (poolBalanceWei < amountWei) {
     throw new HttpError(
       503,
-      `The Emporos CELO fee pool is empty. Fund ${config.account.address} with CELO on Celo mainnet, then try again.`,
+      `The Emporos CELO fee pool cannot cover this top-up: pool ${config.account.address} holds ${formatEther(poolBalanceWei)} CELO, requested ${formatEther(amountWei)} CELO (wallet balance ${formatEther(balanceWei)} CELO).`,
     );
   }
   const sql = await db();
