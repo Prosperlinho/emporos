@@ -347,6 +347,12 @@ export async function grantAltanaSession(
       signer: admin.signer,
       sessionSigner,
       expiry,
+      // Skip the KeyStore registry write: Altana prices that registration at
+      // ~23 CELO through its relay, which neither users nor the fee pool
+      // should pay. An account-only session enforces the same permissions
+      // and expiry; it is only invisible to third-party KeyStore verifiers,
+      // and can be registered later if that ever matters.
+      register: false,
       feeToken: s.NATIVE_TOKEN,
       feeSpendLimit: parseEther("0.05"),
       permissions: {
@@ -450,6 +456,12 @@ export async function payWithAltana(businessId: string, recipient: string, amoun
   try {
     const executeOpts = {
       session,
+      // Skip the KeyStore registry write: Altana prices that registration at
+      // ~23 CELO through its relay, which neither users nor the fee pool
+      // should pay. An account-only session enforces the same permissions
+      // and expiry; it is only invisible to third-party KeyStore verifiers,
+      // and can be registered later if that ever matters.
+      register: false,
       feeToken: s.NATIVE_TOKEN,
       calls: paymentCalls(cngn, recipient, amount, escrow),
     };
@@ -541,7 +553,13 @@ export async function registerAltanaAgentId(
         wallet: admin,
         signer: admin.signer,
         calls: call,
-        feeToken: s.NATIVE_TOKEN,
+        // Skip the KeyStore registry write: Altana prices that registration at
+      // ~23 CELO through its relay, which neither users nor the fee pool
+      // should pay. An account-only session enforces the same permissions
+      // and expiry; it is only invisible to third-party KeyStore verifiers,
+      // and can be registered later if that ever matters.
+      register: false,
+      feeToken: s.NATIVE_TOKEN,
       });
     } catch {
       // Quote can fail when wallet has no CELO for fees. Sponsor a small amount then retry.
@@ -550,7 +568,13 @@ export async function registerAltanaAgentId(
         wallet: admin,
         signer: admin.signer,
         calls: call,
-        feeToken: s.NATIVE_TOKEN,
+        // Skip the KeyStore registry write: Altana prices that registration at
+      // ~23 CELO through its relay, which neither users nor the fee pool
+      // should pay. An account-only session enforces the same permissions
+      // and expiry; it is only invisible to third-party KeyStore verifiers,
+      // and can be registered later if that ever matters.
+      register: false,
+      feeToken: s.NATIVE_TOKEN,
       });
     }
     if (quote.feeToken?.toLowerCase() !== s.NATIVE_TOKEN.toLowerCase()) {
@@ -561,6 +585,12 @@ export async function registerAltanaAgentId(
       wallet: admin,
       signer: admin.signer,
       identity,
+      // Skip the KeyStore registry write: Altana prices that registration at
+      // ~23 CELO through its relay, which neither users nor the fee pool
+      // should pay. An account-only session enforces the same permissions
+      // and expiry; it is only invisible to third-party KeyStore verifiers,
+      // and can be registered later if that ever matters.
+      register: false,
       feeToken: s.NATIVE_TOKEN,
     });
     if (outcome.status === "registered") {
@@ -584,6 +614,12 @@ export async function payAsOwnerWithAltana(walletAddress: string, recipient: str
     const executeOpts = {
       wallet: admin,
       signer: admin.signer,
+      // Skip the KeyStore registry write: Altana prices that registration at
+      // ~23 CELO through its relay, which neither users nor the fee pool
+      // should pay. An account-only session enforces the same permissions
+      // and expiry; it is only invisible to third-party KeyStore verifiers,
+      // and can be registered later if that ever matters.
+      register: false,
       feeToken: s.NATIVE_TOKEN,
       calls: paymentCalls(cngn, recipient, amount, escrow),
     };
@@ -615,6 +651,12 @@ export async function escrowActionWithAltana(
     const executeOpts = {
       wallet: admin,
       signer: admin.signer,
+      // Skip the KeyStore registry write: Altana prices that registration at
+      // ~23 CELO through its relay, which neither users nor the fee pool
+      // should pay. An account-only session enforces the same permissions
+      // and expiry; it is only invisible to third-party KeyStore verifiers,
+      // and can be registered later if that ever matters.
+      register: false,
       feeToken: s.NATIVE_TOKEN,
       calls: [{ to: ESCROW_ADDRESS, value: 0n, data: encodeEscrow[action](orderKey) }],
     };
@@ -647,7 +689,13 @@ export async function sendFromAltana(walletAddress: string, token: `0x${string}`
             wallet: admin,
             signer: admin.signer,
             calls: call,
-            feeToken: s.NATIVE_TOKEN,
+            // Skip the KeyStore registry write: Altana prices that registration at
+      // ~23 CELO through its relay, which neither users nor the fee pool
+      // should pay. An account-only session enforces the same permissions
+      // and expiry; it is only invisible to third-party KeyStore verifiers,
+      // and can be registered later if that ever matters.
+      register: false,
+      feeToken: s.NATIVE_TOKEN,
           });
         } catch {
           // Quote can fail when wallet has no CELO for fees. Sponsor a small amount then retry.
@@ -656,7 +704,13 @@ export async function sendFromAltana(walletAddress: string, token: `0x${string}`
             wallet: admin,
             signer: admin.signer,
             calls: call,
-            feeToken: s.NATIVE_TOKEN,
+            // Skip the KeyStore registry write: Altana prices that registration at
+      // ~23 CELO through its relay, which neither users nor the fee pool
+      // should pay. An account-only session enforces the same permissions
+      // and expiry; it is only invisible to third-party KeyStore verifiers,
+      // and can be registered later if that ever matters.
+      register: false,
+      feeToken: s.NATIVE_TOKEN,
           });
         }
         if (quote.feeToken?.toLowerCase() !== s.NATIVE_TOKEN.toLowerCase()) {
@@ -678,6 +732,12 @@ export async function sendFromAltana(walletAddress: string, token: `0x${string}`
     result = await c.execute({
       wallet: admin,
       signer: admin.signer,
+      // Skip the KeyStore registry write: Altana prices that registration at
+      // ~23 CELO through its relay, which neither users nor the fee pool
+      // should pay. An account-only session enforces the same permissions
+      // and expiry; it is only invisible to third-party KeyStore verifiers,
+      // and can be registered later if that ever matters.
+      register: false,
       feeToken: s.NATIVE_TOKEN,
       calls: [call],
     });
