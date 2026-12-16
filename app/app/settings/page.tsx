@@ -430,8 +430,8 @@ export default function SettingsPage() {
             <p className="small muted" style={{ margin: "8px 0 12px" }}>
               Add money first if your balance is empty. <Link href="/app/add-money">Add money →</Link>
             </p>
-            <button className="btn primary block" disabled={busy} onClick={() => void turnOnAutoPay()}>Turn on auto-pay</button>
-            <p className="small muted" style={{ marginTop: 8 }}>You&apos;ll confirm twice with your fingerprint: once to lock in the limit, once to get your shop&apos;s public agent ID.</p>
+            <button className="btn primary block" disabled>Auto-pay — coming soon</button>
+            <p className="small muted" style={{ marginTop: 8 }}>Auto-pay is paused while we sort out its network-fee cost. For now, Emporos will always ask you to approve each payment with your fingerprint.</p>
           </>
         )}
         {!(agent && !agent.revokedAt) && (
