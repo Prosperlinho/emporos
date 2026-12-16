@@ -63,7 +63,7 @@ export default function DocsPage() {
             <ol>
               <li><b>Ask.</b> &ldquo;50 bags of rice, under ₦2m, Lagos, 5 days.&rdquo;</li>
               <li><b>Compare.</b> It checks every supplier&apos;s price, stock and delivery time against your request.</li>
-              <li><b>Pay.</b> If the order is inside your weekly limit and the supplier is trusted, it pays on its own. If not, it asks you first.</li>
+              <li><b>Pay.</b> You approve each payment with your fingerprint or Face ID, then Emporos pays the supplier.</li>
             </ol>
             <p>Every order gets a receipt that shows the supplier, the price, why it was chosen, the other quotes it looked at, and proof of payment.</p>
             <p><Link href="/start">Create a buyer account</Link> to start buying with Emporos. You can buy for a shop or for yourself.</p>
@@ -73,19 +73,18 @@ export default function DocsPage() {
             <h3>Get started</h3>
             <ol>
               <li>Tap <b>Get started</b> and choose whether you&apos;re buying for a shop or for yourself. Shop buyers enter a shop name and area; personal buyers can continue without either.</li>
-              <li>Choose how much Emporos can spend each week without asking you (for example ₦500,000).</li>
+              <li>Choose your weekly spending limit (for example ₦500,000).</li>
               <li>Secure your account with your phone&apos;s fingerprint or Face ID. There is no password.</li>
             </ol>
             <h3>Add money</h3>
-            <p>Open <b>Add money</b> to create your <b>Emporos balance</b>. Before showing its deposit address, Emporos asks your device to prove it can use the saved passkey. For a new balance, send only a small cNGN test amount first, then withdraw up to ₦500 to another Celo wallet you control. Wait for that withdrawal to confirm before adding more. The Emporos CELO pool may cover the quoted first-transaction fee, auto-pay activation, and Agent ID registration when available; otherwise keep CELO available for Celo relay fees. Transactions on Celo cannot be reversed.</p>
-            <h3>Turn on auto-pay</h3>
-            <p>Under <b>Account → Auto-pay</b>, tap <b>Turn on auto-pay</b>. You confirm twice with your fingerprint: once to lock in your weekly limit, and once to get your shop&apos;s public agent ID. After that, Emporos pays your <b>trusted suppliers</b> on its own, up to your limit.</p>
+            <p>Open <b>Add money</b> to create your <b>Emporos balance</b>. Before showing its deposit address, Emporos asks your device to prove it can use the saved passkey. For a new balance, send only a small cNGN test amount first, then withdraw up to ₦500 to another Celo wallet you control. Wait for that withdrawal to confirm before adding more. The Emporos CELO pool may cover the quoted first-transaction fee when available; otherwise keep CELO available for Celo relay fees. Transactions on Celo cannot be reversed.</p>
+            <h3>Approve each payment</h3>
+            <p>Emporos never pays on its own. When you accept a quote, you confirm the payment with your fingerprint or Face ID, and only then does the money move.</p>
             <h3>Buying</h3>
             <p>On <b>Buy</b>, type what you need: item, how many, your budget, where, and how soon. You can write it your way, for example &ldquo;abeg send 30 jerrycan groundnut oil to Abuja, 1.5m max, next week&rdquo;. Check what Emporos understood, fix anything wrong, and it will recommend a supplier.</p>
             <ul>
-              <li><b>Within your limit</b> and a trusted supplier: Emporos pays after a 5-second countdown. Tap <b>Stop</b> to cancel.</li>
-              <li><b>Over your limit</b> or a new supplier: tap <b>Approve &amp; pay</b> and confirm with your fingerprint.</li>
-              <li>After you approve a new supplier, you can tap <b>Trust them for automatic payments</b>.</li>
+              <li>Tap <b>Approve &amp; pay</b> and confirm with your fingerprint. Nothing is paid before that confirmation.</li>
+              <li>Orders over your weekly limit are flagged before you approve, so you can adjust the limit or the order first.</li>
             </ul>
             <h3>Order by voice</h3>
             <p>Tap <b>Speak your order</b> and say it the way you&apos;d tell your supplier, in <b>Pidgin, Yoruba, Hausa, Igbo or English</b>, for up to 30 seconds. Emporos writes down what you said, turns it into an order, and shows both so you can check them.</p>
@@ -128,7 +127,7 @@ export default function DocsPage() {
               <li><b>Find a group.</b> When you ask for an item, Emporos shows any open group for it in your area, next to buying alone, with how much you&apos;d save. You can also see groups on the Buy page, or open a link someone shared on WhatsApp.</li>
               <li><b>Join with your quantity.</b> Joining is a pledge: nothing is paid yet.</li>
               <li><b>Or start one.</b> If a supplier offers a bulk price and nobody has started a group, tap <b>Start a group</b> and share the invite link with nearby shops.</li>
-              <li><b>When the group fills,</b> each shop pays its own share at the bulk price. It&apos;s locked until <i>its own</i> goods arrive, like any pay-on-delivery order. Within your limits it pays automatically; otherwise it&apos;s one tap.</li>
+              <li><b>When the group fills,</b> each shop pays its own share at the bulk price. It&apos;s locked until <i>its own</i> goods arrive, like any pay-on-delivery order. You approve your share with your fingerprint, like any other payment.</li>
               <li><b>If it doesn&apos;t fill in time,</b> nobody pays anything. Buy alone if you still need it.</li>
             </ol>
             <p>Shops in a group see how many shops and units have joined, never the other shops&apos; names. Suppliers add a bulk price and minimum to any product in the supplier portal, and see groups forming for their products.</p>
@@ -158,16 +157,8 @@ export default function DocsPage() {
           </Section>
 
           <Section id="safety" title="Limits and safety">
-            <p>Emporos only pays on its own when <b>all</b> of these are true:</p>
+            <p>Emporos never sends a payment on its own. Every payment waits for your fingerprint or Face ID confirmation, and your weekly limit is checked before you approve.</p>
             <ul>
-              <li>the order is under your per-order limit,</li>
-              <li>it keeps this week&apos;s automatic spending under your weekly limit,</li>
-              <li>the supplier is one you trust,</li>
-              <li>auto-pay is on and hasn&apos;t expired.</li>
-            </ul>
-            <p>Otherwise it waits for you. With an Emporos balance, the weekly limit is also <b>locked on the Celo blockchain</b>: the auto-pay key can only send cNGN, only up to that amount, and only until it expires. Even if someone got hold of it, it couldn&apos;t spend more.</p>
-            <ul>
-              <li><b>Turn off auto-pay</b> any time under Account. It takes effect immediately; your money stays in your balance.</li>
               <li>A payment that was sent but not yet confirmed is never sent again automatically, so suppliers are never paid twice.</li>
               <li>Payments stay locked until your shop is fully set up.</li>
               <li>Payments on a blockchain can&apos;t be reversed. Only trust suppliers you know.</li>
@@ -183,7 +174,7 @@ export default function DocsPage() {
                 <tr><td>USD₮</td><td><code>0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e</code> (6 decimals)</td></tr>
                 <tr><td>Agent IDs</td><td>ERC-8004 Identity Registry <code>0x8004A169FB4a3325136EB29fA0ceB6D2e539a432</code></td></tr>
                 <tr><td>Attribution</td><td>Every Emporos transaction ends with the ERC-8021 tag <code>celo_353ee8cf4cbc</code></td></tr>
-                <tr><td>Emporos balance</td><td>An Altana smart wallet secured by a passkey; auto-pay is an Altana session key with on-chain limits</td></tr>
+                <tr><td>Emporos balance</td><td>An Altana smart wallet secured by a passkey; every payment is approved by the owner</td></tr>
                 <tr><td>Pay on delivery</td><td>EmporosEscrow contract: locks cNGN per order, releases on confirmation or after the deadline, records each supplier&apos;s delivery history</td></tr>
                 <tr><td>Exchange</td><td>USD₮ → cNGN top-ups via the 0x Swap API</td></tr>
               </tbody>
@@ -214,7 +205,7 @@ export default function DocsPage() {
             <p><code>GET /api/prices?item=rice</code> returns the daily lowest listed price for an item over the last 30 days, with the 7- and 30-day change.</p>
 
             <h3>Agent directory</h3>
-            <p><code>GET /api/agents</code> lists shops that chose to appear in the directory: name, area, agent ID, the wallet it pays from, and whether auto-pay is active.</p>
+            <p><code>GET /api/agents</code> lists shops that chose to appear in the directory: name, area, agent ID, the wallet it pays from, and its wallet.</p>
 
             <h3>Agent registration document</h3>
             <p><code>GET /api/agent-registration?wallet=0x…</code> returns the ERC-8004 registration-v1 document for an agent, including its ID once registered.</p>
@@ -232,9 +223,9 @@ export default function DocsPage() {
             <h3>How do I get cNGN into my balance?</h3>
             <p>Buy it with naira from an exchange or app that supports cNGN on Celo, and send it to your account number on <b>Add money</b>. Bank-transfer top-ups are coming.</p>
             <h3>What if Emporos picks the wrong supplier?</h3>
-            <p>Every pick shows its reasons and the alternatives. Anything over your limit or from a new supplier always waits for you, and you can stop an automatic payment during its 5-second countdown.</p>
+            <p>Every pick shows its reasons and the alternatives. Every payment waits for your fingerprint confirmation, and anything over your limit is flagged before you approve.</p>
             <h3>Can I change my limit?</h3>
-            <p>Yes, under <b>Account → Spending limit</b>. If auto-pay is on, turn it off and on again so the new limit is locked on-chain.</p>
+            <p>Yes, under <b>Account → Spending limit</b>. The new limit applies to your next order.</p>
             <h3>Who sees my shop?</h3>
             <p>Only shops that opt in appear in the agent directory, and only with their name, area and agent ID. Orders, limits and balances are never public on Emporos.</p>
           </Section>
