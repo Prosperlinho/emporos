@@ -327,7 +327,6 @@ export default function SettingsPage() {
       <nav className="row" style={{ gap: 8, flexWrap: "wrap", margin: "0 0 14px" }} aria-label="Account sections">
         <a className="btn small" href="#profile">Profile</a>
         <a className="btn small" href="#rules">Spending limit</a>
-        <a className="btn small" href="#agent">Auto-pay</a>
         <a className="btn small" href="#identity">Agent ID</a>
         <a className="btn small" href="/app/admin/escrow">Escrow admin</a>
         <Link className="btn small" href="/app/add-money">Add money</Link>
@@ -375,121 +374,6 @@ export default function SettingsPage() {
         <Note k="rules" />
       </section>
 
-      <section className="panel" id="agent">
-        <div className="row between">
-          <h2>Auto-pay</h2>
-          {agent && <span className={`badge ${active ? "green" : "red"}`}><span className="dot" />{active ? "On" : "Off"}</span>}
-        </div>
-        {agent && !agent.revokedAt ? (
-          <>
-            <dl className="kv" style={{ marginTop: 10 }}>
-              <dt>Spending wallet</dt>
-              <dd className="mono"><a href={addressUrl(agent.address)} target="_blank" rel="noreferrer">{shortAddress(agent.address)} ↗</a>{business?.altanaWallet && agent.address.toLowerCase() === business.altanaWallet.toLowerCase() ? <span className="small muted"> (your Emporos balance)</span> : null}</dd>
-              <dt>Protection</dt><dd>{agent.provider === "altana" ? "Uses your Emporos balance with limits locked on Celo" : "Separate browser wallet (legacy)"}</dd>
-              <dt>Spent</dt><dd>{formatNaira(agent.spent)} of {formatNaira(agent.spendCap)} used</dd>
-              <dt>Can pay</dt><dd>{agent.allowlist.length} trusted supplier(s)</dd>
-              <dt>Renew by</dt><dd>{new Date(agent.expiresAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}</dd>
-            </dl>
-            <h3 className="small muted" style={{ margin: "14px 0 6px" }}>Agent balances</h3>
-            <Balances address={agent.address} />
-            {agent.provider === "altana" ? (
-              <>
-                <p className="small muted" style={{ marginTop: 8 }}>
-                  Limits on-chain: cNGN transfers only, up to {formatNaira(agent.spendCap)} per {agent.period ?? "period"}. Fund it with cNGN for spending and CELO for relay fees. The pool only covers activation and Agent ID registration.
-                </p>
-                {!altanaReady && <div className="notice warn">This device doesn&apos;t hold the agent&apos;s session key. Revoke and activate it again here.</div>}
-              </>
-            ) : (
-              <>
-                <p className="small muted" style={{ marginTop: 8 }}>
-                  Fund it with cNGN (or USD₮ to swap) plus about 0.05 CELO for fees. Its balance is a hard ceiling.
-                </p>
-                {!hasLocalKey(business!.id) && <div className="notice warn">This device doesn&apos;t hold the agent key. Revoke and recreate it here.</div>}
-              </>
-            )}
-            {agent.provider === "local-session-key" && (
-              <button className="btn block" style={{ marginTop: 12 }} disabled={busy} onClick={() => void withdrawAgent()}>
-                Move money back to my wallet
-              </button>
-            )}
-            <button className="btn danger block" style={{ marginTop: 12 }} disabled={busy} onClick={() => void revokeAgent()}>Turn off auto-pay</button>
-
-          </>
-        ) : !business?.altanaWallet ? (
-          <>
-            <p className="sub">First, create your Emporos balance. This is where your shop&apos;s money for supplies lives. It&apos;s protected by your fingerprint or Face ID.</p>
-            <button className="btn primary block" disabled={busy || !business} onClick={() => void createAltanaWallet()}>Create my Emporos balance</button>
-            <button className="link-btn small" style={{ marginTop: 8 }} disabled={busy || !business} onClick={() => void recoverAltanaWallet()}>I already have one</button>
-          </>
-        ) : (
-          <>
-            <p className="sub">
-              Let Emporos pay your trusted suppliers on its own, up to {formatNaira(business!.rules.periodCap)} a {business!.rules.period === "daily" ? "day" : "week"}. Anything more, it asks you first.
-            </p>
-            <Balances address={business!.altanaWallet as `0x${string}`} />
-            <p className="small muted" style={{ margin: "8px 0 12px" }}>
-              Add money first if your balance is empty. <Link href="/app/add-money">Add money →</Link>
-            </p>
-            <button className="btn primary block" disabled>Auto-pay — coming soon</button>
-            <p className="small muted" style={{ marginTop: 8 }}>Auto-pay is paused while we sort out its network-fee cost. For now, Emporos will always ask you to approve each payment with your fingerprint.</p>
-          </>
-        )}
-        {!(agent && !agent.revokedAt) && (
-          <details className="tech">
-            <summary>Advanced options</summary>
-            <div style={{ marginTop: 12 }}>
-            <div className="stack">
-              <label className="field">
-                <span>Provider</span>
-                <select value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}>
-                  <option value="altana">Altana: limits enforced on-chain (recommended)</option>
-                  <option value="local-session-key">Legacy browser wallet (separate wallet, not recommended)</option>
-                </select>
-              </label>
-
-              {useAltana && !business?.altanaWallet ? (
-                <>
-                  <p className="small muted">Step 1: create your Altana wallet. It&apos;s secured by your device&apos;s passkey (Face ID or fingerprint), no seed phrase.</p>
-                  <button className="btn primary block" disabled={busy || !business} onClick={() => void createAltanaWallet()}>Create Altana wallet</button>
-                  <button className="link-btn small" disabled={busy || !business} onClick={() => void recoverAltanaWallet()}>I already have one</button>
-                </>
-              ) : (
-                <>
-                  {useAltana && business?.altanaWallet && (
-                    <>
-                      <p className="small muted">
-                        Step 2: open <Link href="/app/add-money">Money</Link> and verify recovery. If this wallet has not completed its first on-chain action, follow the small test-withdrawal steps before adding more.
-                      </p>
-                      <Balances address={business.altanaWallet as `0x${string}`} />
-                    </>
-                  )}
-                  <div className="grid-2">
-                    <label className="field">
-                      <span>Spend cap (₦){useAltana ? "" : " total"}</span>
-                      <input inputMode="numeric" value={agentForm.spendCap} onChange={(e) => setAgentForm({ ...agentForm, spendCap: e.target.value.replace(/[\u20A6,\s]/g, "") })} />
-                    </label>
-                    {useAltana ? (
-                      <label className="field">
-                        <span>Per</span>
-                        <select value={agentForm.period} onChange={(e) => setAgentForm({ ...agentForm, period: e.target.value as "day" | "week" })}>
-                          <option value="day">Day</option>
-                          <option value="week">Week</option>
-                        </select>
-                      </label>
-                    ) : null}
-                    <label className="field"><span>Expires in (days)</span><input inputMode="numeric" value={agentForm.days} onChange={(e) => setAgentForm({ ...agentForm, days: e.target.value.replace(/\D/g, "") })} /></label>
-                  </div>
-                  <button className="btn primary block" disabled={busy || !business} onClick={() => void createAgent()}>
-                    {useAltana ? "Activate agent" : "Create agent wallet"}
-                  </button>
-                </>
-              )}
-            </div>
-            </div>
-          </details>
-        )}
-        <Note k="agent" />
-      </section>
 
       <section className="panel" id="identity">
         <h2>Agent ID</h2>

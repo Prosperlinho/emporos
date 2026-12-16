@@ -15,7 +15,7 @@ const NAV = [
   { href: "/app/suppliers", label: "Suppliers", note: "Find and trust suppliers" },
   { href: "/app/add-money", label: "Money", note: "Add money and withdraw" },
   { href: "/supplier", label: "Store", note: "Manage your seller workspace" },
-  { href: "/app/settings", label: "Account", note: "Profile, rules, auto-pay" },
+  { href: "/app/settings", label: "Account", note: "Profile and rules" },
   { href: "/docs", label: "Docs", note: "How Emporos works" },
   { href: "/privacy", label: "Privacy Policy", note: "How your data is handled" },
 ];

@@ -141,7 +141,7 @@ export default function AddMoneyPage() {
       {!address ? (
         <section className="panel">
           <h2>Create your Emporos balance</h2>
-          <p className="sub">It takes a few seconds and is protected by your fingerprint or Face ID. Your passkey confirms transfers; auto-pay gets a separate, limited session key. No seed phrase to write down.</p>
+          <p className="sub">It takes a few seconds and is protected by your fingerprint or Face ID. Your passkey confirms every transfer. No seed phrase to write down.</p>
           <button className="btn primary block" disabled={busy || !business || Boolean(pendingSaveAddress)} onClick={() => void createBalance()}>
             {busy ? "One moment..." : "Create my Emporos balance"}
           </button>
