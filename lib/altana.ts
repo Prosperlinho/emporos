@@ -243,8 +243,11 @@ export async function recoverAltanaWallet(walletAddress?: string): Promise<`0x${
   return getAddress(admin.address);
 }
 
+const CELO_CHAIN_ID = 42220;
+
 function requiredNativeBalance(
   balances: readonly {
+    chainId?: number;
     address?: string;
     payer?: string;
     token?: string;
@@ -256,13 +259,16 @@ function requiredNativeBalance(
   nativeToken: string,
 ): bigint {
   const payer = getAddress(walletAddress).toLowerCase();
-  // Altana quote lines name the payer `payer` and the token `feeToken`;
-  // reading only address/token matched nothing and silently fell back to a
-  // small fixed top-up that could be less than the real relay fee.
+  // Altana quote balances are per payer, chain and token. The native token
+  // is the zero address on every chain, so matching payer + token alone
+  // also summed other chains' native needs (e.g. the Ethereum provisioning
+  // leg) as if they were CELO — inflating the top-up request past the
+  // whole fee pool and producing a false "pool is empty". Only the Celo
+  // row is a CELO amount the pool can cover.
   const matching = balances.filter((balance) => {
     const who = (balance.address ?? balance.payer ?? "").toLowerCase();
     const token = (balance.token ?? balance.feeToken ?? "").toLowerCase();
-    return who === payer && token === nativeToken.toLowerCase();
+    return balance.chainId === CELO_CHAIN_ID && who === payer && token === nativeToken.toLowerCase();
   });
   if (!matching.length) {
     // Fallback: request a small amount; server only sends the actual on-chain shortfall.
@@ -276,11 +282,15 @@ function requiredNativeBalance(
 }
 
 export async function sponsorCeloShortfall(neededWei: bigint, recipient?: string): Promise<void> {
+  // The pool sponsors at most its per-business cap (0.2 CELO by default).
+  // Never ask it for more than that: an inflated quote figure would
+  // otherwise be reported as "pool is empty" even with CELO sitting in it.
+  const cappedWei = neededWei > parseEther("0.2") ? parseEther("0.2") : neededWei;
   const response = await fetch("/api/agent-id-sponsor", {
     method: "POST",
     credentials: "same-origin",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ neededWei: neededWei.toString(), ...(recipient ? { recipient } : {}) }),
+    body: JSON.stringify({ neededWei: cappedWei.toString(), ...(recipient ? { recipient } : {}) }),
   });
   const result = await response.json() as { error?: string };
   if (!response.ok) throw new Error(result.error || "The Emporos CELO fee pool could not fund this action.");

@@ -130,6 +130,12 @@ export async function sponsorAgentIdFee(user: SessionUser, input: unknown) {
   } catch {
     throw new HttpError(503, "The Celo attribution tag is not configured. No pool transfer was made.");
   }
+  if (amountWei > config.maxWei) {
+    throw new HttpError(
+      409,
+      `This top-up request (${formatEther(amountWei)} CELO) is above the per-business pool cap of ${formatEther(config.maxWei)} CELO, so the pool cannot cover it in full. Wallet balance is ${formatEther(balanceWei)} CELO.`,
+    );
+  }
   const poolBalanceWei = await chain.getBalance({ address: config.account.address });
   if (poolBalanceWei < amountWei) {
     throw new HttpError(
