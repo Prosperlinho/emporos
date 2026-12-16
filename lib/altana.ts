@@ -30,7 +30,11 @@ const sdk = () => (sdkPromise ??= import("@altananetwork/sdk"));
 async function client() {
   const s = await sdk();
   // agentIdentity off: Emporos registers its ERC-8004 identity itself (Settings → Agent identity).
-  return s.createClient({ chains: [s.CELO], agentIdentity: false, ...(ATTRIBUTION_CODE ? { appCode: ATTRIBUTION_CODE } : {}) });
+  // Emporos only ever acts on Celo. CELO's default provisionAlso names
+  // Ethereum, which adds an Ethereum-mainnet registry leg to session grants
+  // priced back in CELO (~23 CELO for activation). Dropping it keeps grants
+  // Celo-only and the relay fee small.
+  return s.createClient({ chains: [{ ...s.CELO, provisionAlso: [] }], agentIdentity: false, ...(ATTRIBUTION_CODE ? { appCode: ATTRIBUTION_CODE } : {}) });
 }
 
 function requireCngn() {
