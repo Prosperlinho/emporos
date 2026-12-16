@@ -450,7 +450,7 @@ export default function AgentPage() {
 
       {rec && (
         <section className="panel">
-          <h2>{best ? "Recommendation" : "No supplier fits yet"}</h2>
+          <h2>{best ? (best.eligible ? "Recommendation" : "Closest supplier") : "No supplier lists this yet"}</h2>
           {best && (
             <div className="item best" style={{ marginTop: 10 }}>
               <div className="row between">
@@ -474,6 +474,34 @@ export default function AgentPage() {
             <button className="link-btn small" type="button" onClick={() => setAllReasons(!allReasons)}>
               {allReasons ? "Fewer reasons" : "Why? See all reasons"}
             </button>
+          )}
+          {best && fields && (
+            <div className="stack" style={{ marginTop: 14 }}>
+              <h3 className="small muted" style={{ margin: 0 }}>Budget range</h3>
+              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                {[1, 1.5, 2].map((mult) => {
+                  const amount = Math.ceil(Number(best.total) * mult / 50) * 50;
+                  return (
+                    <button key={mult} className="btn small" type="button" onClick={() => {
+                      const next = { ...fields, maxBudget: String(amount) };
+                      setFields(next);
+                      void findSuppliers(next);
+                    }}>
+                      Up to {formatNaira(String(amount))}
+                    </button>
+                  );
+                })}
+              </div>
+              {order && !demo ? (
+                <Link className="btn primary block" href={`/app/orders/${order.id}/chat`}>
+                  Discuss with {best.supplierName}
+                </Link>
+              ) : (
+                <p className="small muted" style={{ margin: 0 }}>
+                  {demo ? "In the real app, this opens a chat room with the supplier to agree price, place and timing." : "Confirm the details above and the supplier gets this as a request — then you can discuss price, place and timing in the chat room. Delivery time and location don't have to match exactly first."}
+                </p>
+              )}
+            </div>
           )}
           {(groupsHere.length > 0 || startOffer || startedGroup) && fields && isCompleteRequest(fields) && (
             <div className="stack" style={{ marginTop: 14 }}>
@@ -534,7 +562,7 @@ export default function AgentPage() {
                       <div className="small muted">
                         Arrives in {q.deliveryDays} day{q.deliveryDays === 1 ? "" : "s"} · {q.stock} in stock · {trackLabel(q.track)}
                       </div>
-                      {!q.eligible && <div className="small" style={{ color: "var(--danger)" }}>Not chosen: {q.failures.join("; ")}</div>}
+                      {!q.eligible && <div className="small muted">To discuss: {q.failures.join("; ")}</div>}
                     </li>
                   ))}
                 </ul>

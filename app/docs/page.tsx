@@ -134,7 +134,7 @@ export default function DocsPage() {
           </Section>
 
           <Section id="decides" title="How the agent decides">
-            <p>A quote is only considered if it meets every part of the request:</p>
+            <p>Emporos prefers quotes that meet every part of the request, but budget, deadline, area and stock are preferences to discuss — if nobody matches exactly, you still see the closest supplier and can agree price, place and timing with them in the chat room:</p>
             <ul>
               <li>enough stock for the quantity,</li>
               <li>delivery within your deadline,</li>

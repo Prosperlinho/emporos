@@ -137,7 +137,10 @@ function compareTotals(a: Quote, b: Quote): number {
 
 export function recommend(request: PurchaseRequest, products: Product[], suppliers: Supplier[], tracks: TrackRecords = {}): Recommendation {
   const ranked = rankQuotes(request, buildQuotes(request, products, suppliers, tracks), products);
-  const best = ranked.find((quote) => quote.eligible) ?? null;
+  // Budget, deadline, area and stock are preferences to discuss, not walls:
+  // if nobody meets every one, still surface the closest supplier so the
+  // buyer can open a discussion instead of hitting "no supplier fits".
+  const best = ranked.find((quote) => quote.eligible) ?? ranked[0] ?? null;
   return { best, ranked, reasons: best ? explain(request, best, ranked) : explainNone(request, ranked) };
 }
 
@@ -165,14 +168,17 @@ export function explain(request: PurchaseRequest, best: RankedQuote, ranked: Ran
         `${best.supplierVerified && !cheapest.supplierVerified ? " and is verified" : ""}.`,
     );
   }
-  reasons.push(`${formatNaira(best.total)} total (${formatNaira(best.unitPrice)} × ${request.quantity} + ${formatNaira(best.deliveryFee)} delivery), ${formatNaira(budgetLeft)} under budget.`);
+  reasons.push(`${formatNaira(best.total)} total (${formatNaira(best.unitPrice)} × ${request.quantity} + ${formatNaira(best.deliveryFee)} delivery)${budgetLeft >= 0n ? `, ${formatNaira(budgetLeft)} under budget` : `, ${formatNaira(-budgetLeft)} over your ${formatNaira(request.maxBudget)} budget — pick a budget range below or discuss it with the supplier`}.`);
   reasons.push(`Delivers to ${request.deliveryArea} in ${best.deliveryDays} day(s); your deadline is ${request.deadlineDays}.`);
   reasons.push(`${best.stock} in stock for your ${request.quantity}.`);
   if (hasHistory(best.track)) reasons.push(`Delivery record on Celo: ${trackLabel(best.track)}.`);
   reasons.push(best.supplierVerified ? "Supplier is verified." : "Supplier is not verified yet; check them before paying.");
-  const rejected = ranked.filter((quote) => !quote.eligible);
+  if (!best.eligible && best.failures.length > 0) {
+    reasons.push(`Closest match — to discuss with ${best.supplierName}: ${best.failures.join("; ")}. Location and timing can be agreed in the chat room.`);
+  }
+  const rejected = ranked.filter((quote) => !quote.eligible && quote.productId !== best.productId);
   if (rejected.length > 0) {
-    reasons.push(`Ruled out ${rejected.length}: ${rejected.map((q) => `${q.supplierName} (${q.failures[0]})`).join("; ")}.`);
+    reasons.push(`Also available: ${rejected.map((q) => `${q.supplierName} (${q.failures[0]})`).join("; ")}.`);
   }
   return reasons;
 }
