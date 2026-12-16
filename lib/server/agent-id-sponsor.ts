@@ -15,7 +15,7 @@ type SponsorConfig = {
 
 function maxSponsorWei(): bigint {
   // Default covers several CELO mainnet actions (activate + agent ID + a few withdrawals).
-  const maxCelo = process.env.AGENT_ID_SPONSOR_MAX_CELO?.trim() || "0.2";
+  const maxCelo = process.env.AGENT_ID_SPONSOR_MAX_CELO?.trim() || "1";
   let maxWei: bigint;
   try {
     maxWei = parseEther(maxCelo);

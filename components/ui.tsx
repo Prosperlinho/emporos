@@ -21,7 +21,7 @@ const FRIENDLY: [RegExp, string][] = [
 
 export function errorText(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
-  for (const [pattern, friendly] of FRIENDLY) if (pattern.test(raw)) return friendly;
+  for (const [pattern, friendly] of FRIENDLY) if (pattern.test(raw)) return raw.length > 60 ? `${friendly} (${raw.slice(0, 240)})` : friendly;
   // Long technical dumps (stack traces, hex, JSON) are cut to their first sentence.
   const first = raw.split(/\n|(?<=\.)\s+(?=[A-Z])|Request Arguments:|Details:|Version:/)[0]!.trim();
   // Keep a trailing "(detail)" — it carries the root cause for fee errors.

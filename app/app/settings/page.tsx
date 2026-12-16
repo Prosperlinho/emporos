@@ -550,7 +550,7 @@ export default function SettingsPage() {
                 <dt>Key present</dt><dd>{sponsorPool?.keyPresent ? "Yes" : "No"}</dd>
                 <dt>Key format valid</dt><dd>{sponsorPool?.keyFormatValid ? "Yes" : "No"}</dd>
                 <dt>Attribution configured</dt><dd>{sponsorPool?.attributionConfigured ? "Yes" : "No (set NEXT_PUBLIC_ATTRIBUTION_CODE)"}</dd>
-                <dt>Per-business cap</dt><dd>{sponsorPool?.maxPerBusinessCelo ?? "0.2"} CELO</dd>
+                <dt>Per-business cap</dt><dd>{sponsorPool?.maxPerBusinessCelo ?? "1"} CELO</dd>
               </dl>
               <p className="small muted" style={{ marginTop: 10 }}>Set env vars in Vercel <strong>Production</strong> (and Preview if needed), then redeploy. Never paste the private key into Emporos or share it in chat.</p>
             </>
