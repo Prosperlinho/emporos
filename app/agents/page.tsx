@@ -39,7 +39,7 @@ export default async function AgentsPage() {
       <main className="lx-dir">
         <header>
           <h1>Agent directory.</h1>
-          <p>Shop agents registered on Celo with Emporos. Each one has a public on-chain ID (ERC-8004) and pays suppliers only within limits its owner set.</p>
+          <p>Shop agents registered on Celo with Emporos. Each one has a public on-chain ID (ERC-8004) Owner approval is required before any supplier payment.</p>
         </header>
         {failed ? (
           <p className="lx-dir-empty">The directory couldn&apos;t load right now. Try again shortly.</p>

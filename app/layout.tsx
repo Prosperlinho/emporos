@@ -5,7 +5,7 @@ import { Providers } from "./providers.tsx";
 
 export const metadata: Metadata = {
   title: "Emporos: restock your shop, paid in naira on Celo",
-  description: "Tell Emporos what your shop needs. It finds the best supplier and pays in cNGN, within the limits you set.",
+  description: "Tell Emporos what your shop needs. It finds the best supplier; you approve payment in cNGN with your fingerprint.",
   icons: { icon: "/icon.svg" },
 };
 

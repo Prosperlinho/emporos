@@ -102,7 +102,7 @@ export function GroupCard({
         amount: chosen.total,
         groupId: group.id,
       });
-      await pay(order, ruleCheck.withinRules ? "agent" : "owner");
+      await pay(order, "owner");
       await store.markGroupCharged(group.id, order.id);
       const g = await store.getGroup(group.id);
       if (g) update(g);

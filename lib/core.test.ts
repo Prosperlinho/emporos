@@ -80,9 +80,9 @@ const policy = (over: Partial<AgentPolicy> = {}): AgentPolicy => ({
   ...over,
 });
 
-test("within rules lets the agent auto-pay", () => {
+test("within owner rules needs no agent wallet; owner approval still required", () => {
   const rec = recommend(rice, TEST_PRODUCTS, TEST_SUPPLIERS);
-  const result = checkRules({ quote: rec.best!, rules: testBusiness().rules, orders: [], agent: policy(), now });
+  const result = checkRules({ quote: rec.best!, rules: testBusiness().rules, orders: [], agent: undefined, now });
   assert.deepEqual(result.violations, []);
   assert.equal(result.withinRules, true);
 });
@@ -91,18 +91,18 @@ test("rule violations require approval", () => {
   const rec = recommend(rice, TEST_PRODUCTS, TEST_SUPPLIERS);
   const rules = { ...testBusiness().rules, maxPerOrder: "1000000" };
   const prior: Order = {
-    id: "o1", businessId: "b", createdAt: now.toISOString(), paidAt: now.toISOString(), status: "paid", paidBy: "agent",
+    id: "o1", businessId: "b", createdAt: now.toISOString(), paidAt: now.toISOString(), status: "paid", paidBy: "owner",
     request: rice, chosen: rec.best!, alternatives: [], reasons: [], ruleCheck: { withinRules: true, violations: [] }, amount: "4000000",
   };
-  const result = checkRules({ quote: rec.best!, rules, orders: [prior], agent: policy({ expiresAt: "2026-11-21T00:00:00Z" }), now });
+  const result = checkRules({ quote: rec.best!, rules, orders: [prior], agent: undefined, now });
   assert.equal(result.withinRules, false);
-  assert.equal(result.violations.length, 3, result.violations.join(" | "));
+  assert.equal(result.violations.length, 2, result.violations.join(" | "));
 });
 
-test("allowlist and cap on the agent key are enforced", () => {
+test("expired agent policy does not block owner-approved payment", () => {
   const rec = recommend(rice, TEST_PRODUCTS, TEST_SUPPLIERS);
-  const result = checkRules({ quote: rec.best!, rules: testBusiness().rules, orders: [], agent: policy({ allowlist: [], spent: "2500000" }), now });
-  assert.equal(result.violations.length, 2, result.violations.join(" | "));
+  const result = checkRules({ quote: rec.best!, rules: testBusiness().rules, orders: [], agent: policy({ allowlist: [], spent: "2500000", expiresAt: "2026-11-21T00:00:00Z" }), now });
+  assert.deepEqual(result.violations, []);
 });
 
 test("weeks start on Monday", () => {

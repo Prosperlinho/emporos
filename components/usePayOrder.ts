@@ -2,9 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { providerFor } from "@/lib/agent-wallet.ts";
 import { PaymentError } from "@/lib/chain/tx.ts";
-import { fromKobo, toKobo } from "@/lib/money.ts";
 import { escrowOrderId, ESCROW_ADDRESS, releaseAtFor } from "@/lib/escrow/index.ts";
 import { initialSteps, payInCngn, type PayStep, type StepId } from "@/lib/payments.ts";
 import type { Order } from "@/lib/types.ts";
@@ -12,7 +10,7 @@ import { useApp } from "./AppContext.tsx";
 import { useCeloPublicClient, useOwnerSigner } from "./hooks.ts";
 
 export function usePayOrder() {
-  const { store, business, setBusiness } = useApp();
+  const { store, business } = useApp();
   const ownerSigner = useOwnerSigner();
   const publicClient = useCeloPublicClient();
   const queryClient = useQueryClient();
@@ -24,7 +22,7 @@ export function usePayOrder() {
   }, []);
 
   const pay = useCallback(
-    async (order: Order, by: "agent" | "owner"): Promise<Order> => {
+    async (order: Order, by: "owner" = "owner"): Promise<Order> => {
       if (!business) throw new Error("Set up your business profile first.");
       setSteps(initialSteps());
       setRunning(true);
@@ -41,30 +39,6 @@ export function usePayOrder() {
             : {};
 
         if (!publicClient) throw new Error("Celo RPC is not available.");
-
-        if (by === "agent" && business.agent?.provider === "altana") {
-          const agent = business.agent;
-          await store.updateOrder(order.id, { status: "paying", paidBy: "agent", payer: agent.address });
-          onStep("check", { status: "done", detail: "Altana wallet; limits enforced on-chain" });
-          for (const id of ["fx", "approve", "swap"] as const) onStep(id, { status: "skipped", detail: "Paid from cNGN balance" });
-          onStep("transfer", { status: "active", detail: "Agent session key signing" });
-          try {
-            const { payWithAltana } = await import("@/lib/altana.ts");
-            const hash = await payWithAltana(business.id, order.chosen.supplierWallet, order.amount, escrowArgs);
-            onStep("transfer", { status: "done", hash, ...(escrowArgs ? { detail: "Locked until you confirm delivery" } : {}) });
-            const paid = await store.updateOrder(order.id, { status: "paid", paymentTxHash: hash, paidAt: new Date().toISOString(), error: "", ...escrowRecord(agent.address) });
-            const spent = fromKobo(toKobo(agent.spent) + toKobo(order.amount));
-            setBusiness(await store.saveBusiness({ ...business, agent: { ...agent, spent } }));
-            return paid;
-          } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            onStep("transfer", { status: "error", detail: message });
-            // Submitted but unconfirmed: keep "paying" so it is never paid twice.
-            const unconfirmed = error instanceof PaymentError && error.code === "unconfirmed";
-            await store.updateOrder(order.id, { status: unconfirmed ? "paying" : "failed", error: message });
-            throw error;
-          }
-        }
 
         // Owner approval from the Emporos balance: confirmed with fingerprint / Face ID.
         if (by === "owner" && business.altanaWallet && !ownerSigner) {
@@ -87,7 +61,7 @@ export function usePayOrder() {
           }
         }
 
-        const signer = by === "agent" ? providerFor(business.agent).signer(business.id, business.agent!) : ownerSigner;
+        const signer = ownerSigner;
         if (!signer) throw new Error("Connect your wallet to approve this payment.");
 
         let current = await store.updateOrder(order.id, { status: "paying", paidBy: by, payer: signer.account.address });
@@ -122,10 +96,6 @@ export function usePayOrder() {
             error: "",
             ...(result.escrowed ? escrowRecord(signer.account.address) : {}),
           });
-          if (by === "agent" && business.agent) {
-            const spent = fromKobo(toKobo(business.agent.spent) + toKobo(order.amount));
-            setBusiness(await store.saveBusiness({ ...business, agent: { ...business.agent, spent } }));
-          }
           return current;
         } catch (error) {
           const pe = error instanceof PaymentError ? error : null;
@@ -142,7 +112,7 @@ export function usePayOrder() {
         void queryClient.invalidateQueries({ queryKey: ["balances"] });
       }
     },
-    [business, onStep, ownerSigner, publicClient, queryClient, setBusiness, store],
+    [business, onStep, ownerSigner, publicClient, queryClient, store],
   );
 
   // The owner can approve with a connected wallet, or with fingerprint from their Emporos balance.

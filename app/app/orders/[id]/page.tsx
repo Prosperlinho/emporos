@@ -109,7 +109,7 @@ export default function ReceiptPage() {
       <section className="panel">
         <h2>Payment</h2>
         <dl className="kv" style={{ marginTop: 10 }}>
-          <dt>Paid by</dt><dd>{o.paidBy === "agent" ? "Emporos, automatically" : o.paidBy === "owner" ? "You approved it" : "Not paid yet"}</dd>
+          <dt>Paid by</dt><dd>{o.paidBy ? "You approved it" : "Not paid yet"}</dd>
           <dt>To</dt><dd>{o.chosen.supplierName}</dd>
           <dt>Proof of payment</dt><dd><TxLink hash={o.paymentTxHash} label="View" /></dd>
         </dl>
@@ -143,7 +143,7 @@ export default function ReceiptPage() {
           {o.reasons.length > 3 && <ul className="reasons">{o.reasons.slice(3).map((r) => <li key={r}>{r}</li>)}</ul>}
           <h3 className="small muted" style={{ margin: "14px 0 6px" }}>Your limits</h3>
           {o.ruleCheck.withinRules ? (
-            <p className="small">Within your weekly limit and trusted suppliers, so Emporos could pay on its own.</p>
+            <p className="small">Within your limit and trusted suppliers. Payment still needs your approval.</p>
           ) : (
             <ul className="reasons">{o.ruleCheck.violations.map((v) => <li key={v}>{v.charAt(0).toUpperCase() + v.slice(1)}</li>)}</ul>
           )}

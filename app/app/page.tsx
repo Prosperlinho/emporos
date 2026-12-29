@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useApp } from "@/components/AppContext.tsx";
 import { errorText, SetupChecklist, StepList } from "@/components/ui.tsx";
 import { setupSteps } from "@/lib/setup.ts";
@@ -29,8 +29,6 @@ const FIELD_LABEL: Record<keyof PurchaseRequest, string> = {
   deliveryArea: "Deliver to",
   deadlineDays: "Within (days)",
 };
-
-const AUTO_PAY_SECONDS = 5;
 
 const DEMO_SUPPLIERS = [
   { id: "demo-s1", name: "Mama T Foods", area: "Lekki, Lagos", verified: true, wallet: "0x1111111111111111111111111111111111111111", rating: 4.8, deals: 124, delivery: 1, price: 42000, stock: 30 },
@@ -77,7 +75,6 @@ export default function AgentPage() {
   const [rec, setRec] = useState<Recommendation | null>(null);
   const [ruleCheck, setRuleCheck] = useState<RuleCheck | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
-  const [countdown, setCountdown] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [trend, setTrend] = useState<PriceTrend | null>(null);
@@ -85,7 +82,6 @@ export default function AgentPage() {
   const [startOffer, setStartOffer] = useState<GroupSuggestion | null>(null);
   const [startedGroup, setStartedGroup] = useState<GroupSummary | null>(null);
   const [startingGroup, setStartingGroup] = useState(false);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const readiness = demo ? [] : liveReadiness();
   const setup = setupSteps(business);
@@ -97,11 +93,7 @@ export default function AgentPage() {
   } as any : null);
   const watchedTarget = trend ? business?.watches?.find((w) => w.item === trend.item)?.target : undefined;
 
-  useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
-
   function reset() {
-    if (timer.current) clearInterval(timer.current);
-    setCountdown(null);
     setRec(null);
     setRuleCheck(null);
     setOrder(null);
@@ -133,8 +125,8 @@ export default function AgentPage() {
     reset();
     setDemoStep("idle");
     const biz = effectiveBusiness ?? {
-      id: "guest", name: "My Shop", area: "Lagos", rules: { maxSpendPerOrder: "200000", maxSpendPerDay: "500000", approvedSupplierIds: [] },
-      agent: { enabled: false, autoPayEnabled: false, approvedSupplierIds: [], allowlist: [], dailyCap: "0", perTxCap: "0" },
+      id: "guest", name: "My Shop", location: "Lagos", defaultCurrency: "cNGN",
+      rules: { maxPerOrder: "200000", periodCap: "500000", period: "weekly", requireApprovedSupplier: false, approvedSupplierIds: [] },
     } as any;
     const guestMode = !effectiveBusiness;
     const item = partial.item?.trim();
@@ -264,33 +256,11 @@ export default function AgentPage() {
         amount: recommendation.best.total,
       });
       setOrder(created);
-      if (check.withinRules && readiness.length === 0 && setupDone) startAutoPay(created);
     } catch (e) {
       setError(errorText(e));
     }
   }
 
-  function startAutoPay(target: Order) {
-    setCountdown(AUTO_PAY_SECONDS);
-    let left = AUTO_PAY_SECONDS;
-    timer.current = setInterval(() => {
-      left -= 1;
-      setCountdown(left);
-      if (left <= 0) {
-        clearInterval(timer.current!);
-        timer.current = null;
-        setCountdown(null);
-        void runPayment(target, "agent");
-      }
-    }, 1000);
-  }
-
-  async function cancelAutoPay() {
-    if (timer.current) clearInterval(timer.current);
-    timer.current = null;
-    setCountdown(null);
-    if (order) setOrder(await store.updateOrder(order.id, { status: "awaiting_approval" }));
-  }
 
   /** Save a price alert for this item on the shop's profile. */
   async function watchPrice(item: string, target: string) {
@@ -303,25 +273,21 @@ export default function AgentPage() {
     }
   }
 
-  /** Mark the supplier just paid as trusted, so Emporos can pay them on its own next time. */
+  /** Mark the supplier just paid as trusted for future owner-approved orders. */
   async function trustSupplier() {
     if (!business || !order) return;
     const wallet = order.chosen.supplierWallet;
-    const agent = business.agent && wallet && !business.agent.allowlist.some((a) => a.toLowerCase() === wallet.toLowerCase())
-      ? { ...business.agent, allowlist: [...business.agent.allowlist, wallet as `0x${string}`] }
-      : business.agent;
     try {
       setBusiness(await store.saveBusiness({
         ...business,
         rules: { ...business.rules, approvedSupplierIds: [...new Set([...business.rules.approvedSupplierIds, order.chosen.supplierId])] },
-        ...(agent ? { agent } : {}),
       }));
     } catch (e) {
       setError(errorText(e));
     }
   }
 
-  async function runPayment(target: Order, by: "agent" | "owner") {
+  async function runPayment(target: Order, by: "owner") {
     setError("");
     try {
       setOrder(await pay(target, by));
@@ -578,12 +544,12 @@ export default function AgentPage() {
             <>
               <h2>{(demo || !business) ? "Payment released (preview)" : `Paid ${formatNaira(order.amount)} to ${order.chosen.supplierName}`}</h2>
               <p className="sub">
-                {(demo || !business) ? "This is a simulated receipt. No real money was sent." : (order.paidBy === "agent" ? "Paid automatically, within your limit." : "You approved this payment.")}
+                {(demo || !business) ? "This is a simulated receipt. No real money was sent." : "You approved this payment."}
               </p>
               {!demo && <StepList steps={steps} />}
               {order.paidBy === "owner" && business && !business.rules.approvedSupplierIds.includes(order.chosen.supplierId) && (
                 <button className="btn block" type="button" style={{ marginTop: 14 }} onClick={() => void trustSupplier()}>
-                  Trust {order.chosen.supplierName} for automatic payments
+                  Trust {order.chosen.supplierName} for future orders
                 </button>
               )}
               <div className="row" style={{ marginTop: 14 }}>
@@ -594,14 +560,8 @@ export default function AgentPage() {
           ) : running || order.status === "paying" ? (
             <>
               <h2>Paying {order.chosen.supplierName}...</h2>
-              <p className="sub">{order.paidBy === "owner" ? "Confirm with your fingerprint or wallet." : "This takes a few seconds."}</p>
+              <p className="sub">Confirm with your fingerprint or wallet.</p>
               <StepList steps={steps} />
-            </>
-          ) : ruleCheck.withinRules && countdown !== null && !demo ? (
-            <>
-              <h2>Paying automatically in {countdown}s</h2>
-              <p className="sub">{formatNaira(order.amount)} cNGN to {order.chosen.supplierName}.</p>
-              <button className="btn block" type="button" onClick={() => void cancelAutoPay()}>Stop</button>
             </>
           ) : (
             <>

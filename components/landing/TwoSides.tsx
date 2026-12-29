@@ -14,7 +14,7 @@ const CARDS = [
 const FEATURES = [
   { n: "01", title: ["Understands", "how you talk."], text: "Type a request the way you'd text a supplier: item, quantity, budget, place and deadline. The agent fills in the rest." },
   { n: "02", title: ["Best quote.", "Every time."], text: "Live supplier quotes ranked on price, delivery time and stock, with the reasons it picked one written out for you." },
-  { n: "03", title: ["Paid in naira,", "within your limits."], text: "cNGN on Celo, inside the caps you set. Anything over them waits for your one tap, and every payment has a receipt." },
+  { n: "03", title: ["Paid in naira,", "within your limits."], text: "cNGN on Celo, inside the caps you set. Every payment waits for your fingerprint approval, and every payment has a receipt." },
 ];
 
 function Card({ card }: { card: (typeof CARDS)[number] }) {

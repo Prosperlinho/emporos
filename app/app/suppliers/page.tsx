@@ -47,7 +47,7 @@ export default function SuppliersPage() {
     }
   }
 
-  /** Trusted = Emporos may pay this supplier on its own (approved list + auto-pay allowlist together). */
+  /** Trusted suppliers pass the owner spending-rule check; payment still needs owner approval. */
   async function toggleTrusted(supplier: Supplier, trust: boolean) {
     if (!business) return;
     const ids = new Set(business.rules.approvedSupplierIds);
@@ -60,7 +60,7 @@ export default function SuppliersPage() {
     }
     await saveBusiness(
       { ...business, rules: { ...business.rules, approvedSupplierIds: [...ids] }, ...(agent ? { agent } : {}) },
-      trust ? `${supplier.name} is trusted. Emporos can pay them on its own, up to your limit.` : `${supplier.name} is no longer trusted. Emporos will ask you first.`,
+      trust ? `${supplier.name} is trusted for future orders. You still approve every payment.` : `${supplier.name} is no longer trusted.`,
     );
   }
 
@@ -92,7 +92,7 @@ export default function SuppliersPage() {
     <>
       <section className="page-head">
         <h1>Suppliers</h1>
-        <p>Mark the ones you trust. Emporos only pays trusted suppliers on its own; for anyone else, it asks you first.</p>
+        <p>Mark the ones you trust. You approve every payment with your fingerprint or wallet.</p>
       </section>
       {message && <div className={`notice ${message.error ? "error" : "ok"}`}>{message.text}</div>}
 
@@ -124,7 +124,7 @@ export default function SuppliersPage() {
                 <div className="row" style={{ marginTop: 10 }}>
                   <label className="check small">
                     <input type="checkbox" checked={trusted} disabled={!s.walletAddress} onChange={(e) => void toggleTrusted(s, e.target.checked)} />
-                    Trusted: Emporos can pay them on its own
+                    Trusted supplier
                   </label>
                   {canVerify && (
                     <label className="check small">
