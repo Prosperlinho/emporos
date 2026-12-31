@@ -39,7 +39,7 @@ export function TxLink({ hash, label }: { hash?: string | undefined; label?: str
   );
 }
 
-const STATUS_LABEL: Record<OrderStatus, string> = {
+export const STATUS_LABEL: Record<OrderStatus, string> = {
   quoted: "Quoted",
   awaiting_approval: "Needs approval",
   paying: "Paying",
@@ -124,3 +124,5 @@ export function SetupChecklist({ steps }: { steps: SetupStep[] }) {
     </section>
   );
 }
+
+export const ESCROW_LABEL = { locked: "Locked in escrow", released: "Released to supplier", refunded: "Refunded", disputed: "In dispute" } as const;

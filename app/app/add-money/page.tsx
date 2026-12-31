@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { formatUnits } from "viem";
 import { useApp } from "@/components/AppContext.tsx";
 import { useBalances } from "@/components/hooks.ts";
-import { errorText } from "@/components/ui.tsx";
+import { errorText, TxLink, STATUS_LABEL, ESCROW_LABEL } from "@/components/ui.tsx";
 import { WithdrawPanel } from "@/components/WithdrawPanel.tsx";
 import type { Order } from "@/lib/types.ts";
 
@@ -95,7 +95,7 @@ export default function AddMoneyPage() {
 
   return (
     <>
-      <section className="page-head">
+      <section className="page-head wallet-head">
         <h1>Wallet</h1>
         <p>Verify your passkey to open your wallet. Send, receive and see how money moved.</p>
       </section>
@@ -103,7 +103,7 @@ export default function AddMoneyPage() {
       {message && <div className={`notice ${message.error ? "error" : "ok"}`}>{message.text}</div>}
 
       {!address ? (
-        <section className="panel">
+        <section className="panel wallet-panel">
           <h2>Create your Emporos wallet</h2>
           <p className="sub">It takes a few seconds and is protected by your fingerprint or Face ID. Your passkey confirms every transfer. No seed phrase to write down.</p>
           <button className="btn primary block" disabled={busy || !business || Boolean(pendingSaveAddress)} onClick={() => void createBalance()}>
@@ -121,7 +121,7 @@ export default function AddMoneyPage() {
           )}
         </section>
       ) : !recoveryVerified ? (
-        <section className="panel">
+        <section className="panel wallet-panel">
           <h2>Verify passkey to open Wallet</h2>
           <p className="sub">Use your fingerprint or Face ID. Your balance, address and transactions stay hidden until verified.</p>
           <button className="btn primary block" disabled={busy} onClick={() => void verifyRecovery()}>
@@ -130,7 +130,7 @@ export default function AddMoneyPage() {
         </section>
       ) : (
         <>
-          <section className="panel accent">
+          <section className="panel accent wallet-panel">
             <div className="row between">
               <div>
                 <div className="small muted">Balance</div>
@@ -148,7 +148,7 @@ export default function AddMoneyPage() {
             <button aria-pressed={tab==="receive"} onClick={()=>setTab("receive")}>Receive</button>
           </div>
           {tab==="receive" && (<>
-          <section className="panel">
+          <section className="panel wallet-panel">
             <h2>Receive</h2>
             <p className="sub">Send cNGN on the Celo network to this address. Scan it or copy it.</p>
             <div className="add-money">
@@ -161,7 +161,7 @@ export default function AddMoneyPage() {
             </div>
           </section>
 
-          <section className="panel">
+          <section className="panel wallet-panel">
             <h2>Where to get cNGN</h2>
             <ul className="reasons">
               <li>Buy cNGN with naira from an exchange or app that supports cNGN on Celo, then send it to the wallet address above.</li>
@@ -173,12 +173,18 @@ export default function AddMoneyPage() {
 
           </>)}
           {tab==="send" && <WithdrawPanel wallet={address} title="Send" />}
-            <section className="panel"><h2>Transactions</h2>
-            {orders.length===0 ? <p className="sub">No payments yet. Supplier payments and escrow activity will show here.</p> : orders.map(o=>(
-              <div key={o.id} className="row between" style={{padding:"10px 0",borderBottom:"1px solid var(--line)"}}>
-                <div><strong>{o.request.item}</strong><div className="small muted">{o.status} · {new Date(o.paidAt||o.createdAt).toLocaleString("en-NG")}{o.escrow?` · escrow ${o.escrow.status}`:""}</div></div>
-                <strong>₦{Number(o.amount).toLocaleString("en-NG")}</strong>
-              </div>))}
+            <section className="panel wallet-panel"><h2>Transactions</h2>
+            <p className="sub">Tap a transaction link to track it on CeloScan.</p>
+            {orders.length===0 ? <p className="sub">No payments yet. Supplier payments and escrow activity will show here.</p> : orders.map(o=>{
+              const txs=[["Payment",o.paymentTxHash],["Escrow release",o.escrow?.releaseTxHash],["Swap approval",o.fx?.approveTxHash],["Swap",o.fx?.swapTxHash]].filter(([,h])=>h) as [string,string][];
+              return (
+              <div key={o.id} className="wallet-tx">
+                <div className="row between wallet-tx-top">
+                  <div><strong>{o.request.item}</strong><div className="small muted">{STATUS_LABEL[o.status]} · {new Date(o.paidAt||o.createdAt).toLocaleString("en-NG")}{o.escrow?` · ${ESCROW_LABEL[o.escrow.status]}`:""}</div></div>
+                  <strong>₦{Number(o.amount).toLocaleString("en-NG")}</strong>
+                </div>
+                {txs.length ? txs.map(([label,hash])=>(<div key={label} className="small wallet-tx-link">{label}: <TxLink hash={hash} label="Track on CeloScan" /></div>)) : <div className="small muted wallet-tx-link">Not onchain yet. No transaction to track until payment is sent.</div>}
+              </div>)})}
             </section>
         </>
       )}

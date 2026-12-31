@@ -407,3 +407,18 @@ input:focus,select:focus,textarea:focus{
 .wallet-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
 .wallet-actions button{padding:14px 6px;border-radius:16px;border:1px solid var(--line);background:var(--panel-2);color:inherit;font-weight:750;cursor:pointer}
 .wallet-actions button[aria-pressed="true"]{background:rgba(83,217,154,.16);border-color:rgba(83,217,154,.45)}
+
+/* Wallet: roomier phone padding + trackable transactions */
+.wallet-head{padding:34px 6px 10px}
+.wallet-panel{padding:24px}
+.wallet-actions{padding:0 2px;gap:12px}
+.wallet-actions button{padding:16px 8px}
+.wallet-tx{padding:16px 2px;border-bottom:1px solid var(--line)}
+.wallet-tx:last-child{border-bottom:0;padding-bottom:4px}
+.wallet-tx-top{gap:16px;align-items:flex-start}
+.wallet-tx-link{margin-top:8px;line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:640px){
+  .shell{width:min(100% - 32px,760px)}
+  .wallet-panel{padding:22px 20px}
+  .wallet-head{padding:30px 4px 8px}
+}
