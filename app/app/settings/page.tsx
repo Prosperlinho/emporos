@@ -146,16 +146,9 @@ export default function SettingsPage() {
         <p>Manage your shop profile, spending rules and agent identity. Every payment needs your approval.</p>
       </section>
 
-      <nav className="row" style={{ gap: 8, flexWrap: "wrap", margin: "0 0 14px" }} aria-label="Account sections">
-        <a className="btn small" href="#profile">Profile</a>
-        <a className="btn small" href="#rules">Spending limit</a>
-        <a className="btn small" href="#identity">Agent ID</a>
-        <a className="btn small" href="/app/admin/escrow">Escrow admin</a>
-        <Link className="btn small" href="/app/add-money">Add money</Link>
-      </nav>
+      <div className="account-list">
 
-      <section className="panel" id="profile">
-        <h2>Your shop</h2>
+      <details className="account-item" id="profile"><summary>Your shop</summary><section className="panel">
         <form className="stack" onSubmit={(e) => void saveProfile(e)} style={{ marginTop: 10 }}>
           <label className="field"><span>Business name</span><input value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} required /></label>
           <label className="field"><span>Location</span><input value={profile.location} onChange={(e) => setProfile({ ...profile, location: e.target.value })} placeholder="Lagos" /></label>
@@ -170,10 +163,9 @@ export default function SettingsPage() {
             <Balances address={ownerAddress} />
           </div>
         )}
-      </section>
+      </section></details>
 
-      <section className="panel" id="rules">
-        <h2>Spending limit</h2>
+      <details className="account-item" id="rules"><summary>Spending limit</summary><section className="panel">
         <p className="sub">These limits are checked before you approve a payment. Emporos never pays on its own.</p>
         <form className="stack" onSubmit={(e) => void saveRules(e)}>
           <div className="grid-2">
@@ -194,11 +186,10 @@ export default function SettingsPage() {
           <button className="btn primary block" disabled={busy || !business}>Save rules</button>
         </form>
         <Note k="rules" />
-      </section>
+      </section></details>
 
 
-      <section className="panel" id="identity">
-        <h2>Agent ID</h2>
+      <details className="account-item" id="identity"><summary>Agent ID</summary><section className="panel">
         {business?.agentId ? (
           <>
             <dl className="kv" style={{ marginTop: 10 }}>
@@ -231,11 +222,10 @@ export default function SettingsPage() {
           </>
         )}
         <Note k="identity" />
-      </section>
+      </section></details>
 
       {user?.isAdmin && (
-        <section className="panel" id="agent-id-fee-pool">
-          <h2>Agent ID CELO fee pool</h2>
+        <details className="account-item"><summary>Escrow admin</summary><section className="panel" id="agent-id-fee-pool">
           <p className="sub">Emporos can use this pool to cover only the live-quoted CELO fee shortfall when a business registers its Agent ID. The lifetime subsidy cap is per business.</p>
           {sponsorPoolLoading? <p className="small muted">Loading…</p> : sponsorPoolError ? (
             <div className="notice error">{sponsorPoolError}</div>
@@ -262,16 +252,19 @@ export default function SettingsPage() {
             </>
           )}
           {sponsorPool?.configured && <p className="small muted" style={{ marginTop: 10 }}>Send CELO on Celo mainnet to the pool address above. Use a dedicated wallet and fund it only with the amount you are prepared to subsidize.</p>}
-        </section>
+        </section></details>
       )}
 
       {user && (
-        <section className="panel">
-          <h2>Account</h2>
+        <details className="account-item"><summary>Sign out</summary><section className="panel">
           <p className="small muted">Signed in {user.email ? `as ${user.email}` : user.wallet ? `with wallet ${shortAddress(user.wallet)}` : "with fingerprint / Face ID"}</p>
           <button className="btn block" onClick={() => void signOut().then(() => (window.location.href = "/"))}>Sign out</button>
-        </section>
+        </section></details>
       )}
+      <div className="account-item"><Link className="account-link" href="/app/add-money"><span>Wallet</span><span>›</span></Link></div>
+      <div className="account-item"><Link className="account-link" href="/docs"><span>Docs</span><span>›</span></Link></div>
+      <div className="account-item"><Link className="account-link" href="/privacy"><span>Privacy Policy</span><span>›</span></Link></div>
+      </div>
     </>
   );
 }

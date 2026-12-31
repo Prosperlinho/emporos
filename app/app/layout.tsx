@@ -7,17 +7,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useAccount } from "wagmi";
 import { useApp } from "@/components/AppContext.tsx";
-import { Balances } from "@/components/Balances.tsx";
 
 const NAV = [
   { href: "/app", label: "Buy", note: "Find products and pay suppliers" },
   { href: "/app/orders", label: "Orders", note: "Track purchases and receipts" },
   { href: "/app/suppliers", label: "Suppliers", note: "Find and trust suppliers" },
-  { href: "/app/add-money", label: "Money", note: "Add money and withdraw" },
+  { href: "/app/add-money", label: "Wallet", note: "Send, receive and history" },
   { href: "/supplier", label: "Store", note: "Manage your seller workspace" },
   { href: "/app/settings", label: "Account", note: "Profile and rules" },
-  { href: "/docs", label: "Docs", note: "How Emporos works" },
-  { href: "/privacy", label: "Privacy Policy", note: "How your data is handled" },
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -45,11 +42,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <span>emporos</span>
         </Link>
         <div className="topbar-right">
-          {(business?.altanaWallet || walletAddress) && (
-            <Link href="/app/add-money" title="Your Emporos balance">
-              <Balances address={(business?.altanaWallet ?? walletAddress) as `0x${string}`} compact />
-            </Link>
-          )}
           {/* Crypto-wallet users only; fingerprint users never need this. */}
           {user?.authMethod !== "passkey" && (user?.wallet || walletAddress || (!business?.altanaWallet && !user)) && (
             <ConnectButton accountStatus="avatar" chainStatus="icon" showBalance={false} />
@@ -73,14 +65,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <main className="shell">
         {!ready ? <p className="muted" style={{ marginTop: 24 }}>Loading...</p> : children}
       </main>
-      <nav className="bottom-nav" aria-label="Primary">
-        {NAV.slice(0, 4).map((item) => (
-          <Link key={item.href} href={item.href} aria-current={active(item.href) ? "page" : undefined}>
-            <span className="icon" aria-hidden="true">{item.href === "/app" ? "🛒" : item.href === "/app/orders" ? "📦" : item.href === "/app/suppliers" ? "🤝" : "₦"}</span>
-            <span>{item.label}</span>
-          </Link>
-        ))}
-      </nav>
     </>
   );
 }

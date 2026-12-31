@@ -7,6 +7,7 @@ import { useApp } from "@/components/AppContext.tsx";
 import { useBalances, useCeloPublicClient } from "@/components/hooks.ts";
 import { errorText } from "@/components/ui.tsx";
 import { WithdrawPanel } from "@/components/WithdrawPanel.tsx";
+import type { Order } from "@/lib/types.ts";
 
 export default function AddMoneyPage() {
   const { business, store, setBusiness } = useApp();
@@ -22,6 +23,9 @@ export default function AddMoneyPage() {
   const [walletCheckLoaded, setWalletCheckLoaded] = useState(false);
   const [walletCheckError, setWalletCheckError] = useState("");
   const [pendingSaveAddress, setPendingSaveAddress] = useState<`0x${string}` | null>(null);
+  const [tab, setTab] = useState<"receive"|"send"|"history">("receive");
+  const [orders, setOrders] = useState<Order[]>([]);
+  useEffect(()=>{ if(recoveryVerified) store.listOrders().then(setOrders,()=>setOrders([])); },[recoveryVerified,store]);
 
   useEffect(() => {
     if (!address) return;
@@ -132,8 +136,8 @@ export default function AddMoneyPage() {
   return (
     <>
       <section className="page-head">
-        <h1>Money</h1>
-        <p>Your Emporos balance pays suppliers. Add money in, or send it out.</p>
+        <h1>Wallet</h1>
+        <p>Verify your passkey to open your wallet. Send, receive and see how money moved.</p>
       </section>
 
       {message && <div className={`notice ${message.error ? "error" : "ok"}`}>{message.text}</div>}
@@ -229,8 +233,23 @@ export default function AddMoneyPage() {
             </div>
           </section>
 
+          <div className="wallet-actions" role="group" aria-label="Wallet actions">
+            <button aria-pressed={tab==="send"} onClick={()=>setTab("send")}>Send</button>
+            <button aria-pressed={tab==="receive"} onClick={()=>setTab("receive")}>Receive</button>
+            <button aria-pressed={tab==="history"} onClick={()=>setTab("history")}>History</button>
+          </div>
+          {tab==="history" && (
+            <section className="panel"><h2>History</h2>
+            {orders.length===0 ? <p className="sub">No payments yet. Supplier payments and escrow activity will show here.</p> : orders.map(o=>(
+              <div key={o.id} className="row between" style={{padding:"10px 0",borderBottom:"1px solid var(--line)"}}>
+                <div><strong>{o.request.item}</strong><div className="small muted">{o.status} · {new Date(o.paidAt||o.createdAt).toLocaleString("en-NG")}{o.escrow?` · escrow ${o.escrow.status}`:""}</div></div>
+                <strong>₦{Number(o.amount).toLocaleString("en-NG")}</strong>
+              </div>))}
+            </section>
+          )}
+          {tab==="receive" && (<>
           <section className="panel">
-            <h2>Your account number</h2>
+            <h2>Receive</h2>
             <p className="sub">Send cNGN on the Celo network to this address. Scan it or copy it.</p>
             <div className="add-money">
               {qr ? (
@@ -254,7 +273,8 @@ export default function AddMoneyPage() {
             <p className="small muted" style={{ marginTop: 10 }}>Paying in by bank transfer is coming.</p>
           </section>
 
-          <WithdrawPanel wallet={address} />
+          </>)}
+          {tab==="send" && <WithdrawPanel wallet={address} title="Send" />}
         </>
       )}
     </>
