@@ -404,6 +404,6 @@ input:focus,select:focus,textarea:focus{
 .account-item[open]>summary::after{transform:rotate(90deg)}
 .account-item .panel{margin:0;border:0;border-radius:0;background:transparent}
 .account-link{display:flex;justify-content:space-between;padding:16px 18px;text-decoration:none;color:inherit;font-weight:750}
-.wallet-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.wallet-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
 .wallet-actions button{padding:14px 6px;border-radius:16px;border:1px solid var(--line);background:var(--panel-2);color:inherit;font-weight:750;cursor:pointer}
 .wallet-actions button[aria-pressed="true"]{background:rgba(83,217,154,.16);border-color:rgba(83,217,154,.45)}

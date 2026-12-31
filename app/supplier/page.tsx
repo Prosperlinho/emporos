@@ -102,8 +102,8 @@ export default function SupplierPortal() {
       setProfile((p) => ({ ...p, walletAddress }));
       setMsg({
         text: savedPendingAddress
-          ? "Payout account created. Verify it and complete a small test withdrawal before saving it for incoming payments."
-          : "Payout account created, but this browser couldn't save its pending address. Keep this page open and complete the test withdrawal before leaving.",
+          ? "Payout account created. Verify its passkey, then save your supplier profile."
+          : "Payout account created, but this browser couldn't save its pending address. Keep this page open, verify its passkey, then save your supplier profile.",
         ...(savedPendingAddress ? {} : { error: true }),
       });
     } catch (e) {
@@ -118,7 +118,7 @@ export default function SupplierPortal() {
     try {
       if (!profile.name.trim()) throw new Error("Business name is required.");
       if (pendingPayoutWallet && profile.walletAddress.toLowerCase() === pendingPayoutWallet.toLowerCase() && !payoutReady) {
-        throw new Error("Verify this payout account and complete its small test withdrawal before saving it for incoming payments.");
+        throw new Error("Verify this payout account passkey before saving it for incoming payments.");
       }
       if (profile.walletAddress && !isAddress(profile.walletAddress)) throw new Error("Wallet address is not valid.");
       const saved = await store.saveSupplier({
@@ -281,24 +281,23 @@ export default function SupplierPortal() {
             {pendingPayoutWallet && (
               <section className="panel">
                 <h2>Verify your new payout account</h2>
-                <p className="sub">We won&apos;t save or publish this payout address until its passkey is verified and a small withdrawal confirms.</p>
-                {payoutRecoveryVerified && !payoutReady && (
+                <p className="sub">We won&apos;t save or publish this payout address until its passkey is verified.</p>
+                {payoutRecoveryVerified && (
                   <div className="stack" style={{ marginTop: 10 }}>
-                    <div className="notice warn">Send only a small cNGN test deposit (up to ₦500) and a small amount of CELO for network fees. Keep the rest elsewhere until the withdrawal succeeds.</div>
                     <div className="mono add-address">{pendingPayoutWallet}</div>
-                    <button className="btn block" onClick={() => void copyPendingPayout()}>{copiedPayout ? "Copied" : "Copy test deposit address"}</button>
+                    <button className="btn block" onClick={() => void copyPendingPayout()}>{copiedPayout ? "Copied" : "Copy payout address"}</button>
                   </div>
                 )}
-                {payoutReady && <div className="notice ok">Test withdrawal confirmed. Save your supplier profile to publish this payout address.</div>}
+                {payoutReady && <div className="notice ok">Passkey verified. Save your supplier profile to publish this payout address.</div>}
                 <WithdrawPanel
                   key={pendingPayoutWallet}
                   wallet={pendingPayoutWallet as `0x${string}`}
-                  title="Test your payout withdrawal"
-                  intro="Verify the saved passkey first. Then, after a small test deposit arrives, withdraw up to ₦500 to a Celo wallet you control."
+                  title="Send from payout wallet"
+                  intro="Verify the saved passkey to open this payout wallet."
                   requireRecoveryCheck
-                  onRecoveryVerified={(activated) => {
+                  onRecoveryVerified={() => {
                     setPayoutRecoveryVerified(true);
-                    if (activated) setPayoutReady(true);
+                    setPayoutReady(true);
                   }}
                   onSuccessfulSend={() => setPayoutReady(true)}
                 />
