@@ -6,7 +6,7 @@
 
 Emporos uses live supplier listings and Celo mainnet. A buyer account and connected database are required; buyers can sign up for a shop or for personal use, and payments are real. The legacy CLI's optional paid research is mainnet-only, capped at 0.01 USDC, and blocked unless `ALLOW_UNTAGGED_X402=1` is deliberately set; it also requires a separate typed confirmation.
 
-Small shops in Nigeria restock by phoning suppliers, comparing prices in their heads and paying in cash or by transfer. Emporos is a restocking agent that does that work: the owner types or **speaks** a request the way they'd tell a supplier, and the agent finds the best quote, explains why, and pays the supplier in cNGN. It pays on its own within a weekly limit the owner sets; anything over that waits for the owner's fingerprint.
+Small shops in Nigeria restock by phoning suppliers, comparing prices in their heads and paying in cash or by transfer. Emporos is a restocking agent that does that work: the owner types or **speaks** a request the way they'd tell a supplier, and the agent finds the best quote, explains why, and pays the supplier in cNGN. Every payment waits for the owner's fingerprint, Face ID or connected-wallet approval.
 
 **What's different from other procurement agents:**
 
@@ -27,7 +27,7 @@ Small shops in Nigeria restock by phoning suppliers, comparing prices in their h
 2. Set your business location, spending limits, and trusted suppliers.
 3. Add a supplier listing or choose from the live supplier catalog.
 4. Describe the item, quantity, budget, delivery area, and deadline. Emporos compares available suppliers and explains its recommendation.
-5. Review and approve the purchase, or enable auto-pay within your limits. Payments use cNGN on Celo mainnet.
+5. Review and approve the purchase with fingerprint, Face ID or your connected wallet. Payments use cNGN on Celo mainnet.
 6. Track delivery from the order receipt. The buyer and supplier can message while an order is in delivery.
 
 For a new Emporos balance, verify the saved passkey first, send only a small test deposit, and confirm a withdrawal of up to ₦500 to a wallet you control before adding more. Keep larger funds elsewhere until that test succeeds. A test passkey check cannot prove on-chain signing before the first funded transaction.
@@ -90,10 +90,10 @@ Tap **Speak your order** and say it in **Nigerian Pidgin, Yoruba, Hausa, Igbo or
 | --- | --- | --- |
 | **cNGN** (`0xF6829D…271a4f`, verified on-chain: name/symbol cNGN, 6 decimals) | `lib/payments.ts`, `lib/altana.ts` | Suppliers are paid in naira stablecoin |
 | **USD₮ on Celo** | `lib/payments.ts`, `lib/fx/server.ts` | Tops up cNGN when the balance is short |
-| **CELO fee pool** | `lib/server/agent-id-sponsor.ts`, `/api/agent-id-sponsor` | Funds only live-quoted CELO shortfalls for auto-pay activation and Agent ID registration; each business has a capped allowance |
+| **CELO fee pool** | `lib/server/agent-id-sponsor.ts`, `/api/agent-id-sponsor` | Funds only live-quoted CELO shortfalls for Agent ID registration; each business has a capped allowance |
 | **ERC-8004 Identity Registry** | `lib/erc8004.ts`, `lib/altana.ts`, `app/api/agent-registration` | Each shop's agent gets a public on-chain ID; its document is served by Emporos and self-updates with the ID |
 | **ERC-8021 attribution** (`@celo/attribution-tags`, Altana `appCode`) | `lib/chain/tx.ts`, `lib/altana.ts` | Tags every Emporos transaction |
-| **Altana agent wallets** (SDK 1.2) | `lib/altana.ts` | The shop's "Emporos balance": a passkey-secured smart wallet. Auto-pay is a session key whose limits are **enforced on-chain**: it may only call `cNGN.transfer`, up to the weekly cap, until expiry. Revocable in one transaction |
+| **Altana agent wallets** (SDK 1.2) | `lib/altana.ts` | The shop's "Emporos balance": a passkey-secured smart wallet. Payments are owner-approved; Emporos never pays on its own |
 | **FX** | `lib/fx/server.ts` | USD₮→cNGN via the 0x Swap API on Celo; requires `ZEROX_API_KEY` |
 | **LLM** (any OpenAI-compatible API; we run Gemini Flash-Lite) | `lib/llm.ts` | Turns plain language (incl. Nigerian English, "two dozen", "1.5m", "next week") into fields. Schema-validated, never authorizes payment, falls back to a rule-based parser |
 
@@ -103,8 +103,8 @@ Tap **Speak your order** and say it in **Nigerian Pidgin, Yoruba, Hausa, Igbo or
 
 - **Eligibility** (`lib/ranking.ts`): enough stock, meets the deadline, within budget, delivers to the area, has a payout account.
 - **Ranking:** price 50%, delivery speed 20%, reliability 20% (on-chain delivery record, nudged for verified suppliers), stock headroom 10%. Every pick comes with written reasons and the list of quotes it ruled out and why.
-- **Auto-pay rules** (`lib/rules.ts`): per-order limit, weekly (or daily) cap, trusted supplier, an active unexpired agent key, the key's own cap, and the supplier on the agent's allowlist. All must pass; otherwise the owner approves.
-- **Safety:** a sent-but-unconfirmed payment keeps its hash and is never resent automatically; swaps approve exactly the amount needed; payments are locked until setup (shop, limit, balance, auto-pay + agent ID) is finished.
+- **Spending rules** (`lib/rules.ts`): per-order limit, weekly (or daily) cap and trusted suppliers are checked, and the owner approves every payment.
+- **Safety:** a sent-but-unconfirmed payment keeps its hash and is never resent automatically; swaps approve exactly the amount needed; payments are locked until setup (shop, limit, balance and agent ID) is finished.
 
 ---
 

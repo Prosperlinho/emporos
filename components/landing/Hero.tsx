@@ -96,7 +96,7 @@ export function Hero() {
           </div>
           <div className="lx-nav-right">
             <Link href="/login" className="lx-link">Sign in</Link>
-            <Link href="/app?demo=1" className="lx-pill lx-pill-sm">Try Emporos</Link>
+            <Link href="/app" className="lx-pill lx-pill-sm">Open Emporos</Link>
           </div>
         </nav>
 
@@ -139,8 +139,8 @@ export function Hero() {
           <h2>Emporos <span>Agent</span></h2>
           <p>The restocking agent that buys right<br />and pays suppliers in naira</p>
           <div className="row" style={{ justifyContent: "center", gap: 10, marginTop: 8, flexWrap: "wrap" }}>
-            <Link href="/app?demo=1" className="lx-pill">Try Emporos</Link>
-            <Link href="/app?demo=1#speak" className="lx-link" style={{ color: "#fff", textDecoration: "underline" }}>Speak your order</Link>
+            <Link href="/app" className="lx-pill">Open Emporos</Link>
+            <Link href="/app#speak" className="lx-link" style={{ color: "#fff", textDecoration: "underline" }}>Speak your order</Link>
           </div>
         </div>
       </div>

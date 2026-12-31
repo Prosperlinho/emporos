@@ -67,7 +67,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void (async () => {
       await refreshUser().then(() => undefined);
       localStorage.removeItem("emporos.mode");
-      localStorage.removeItem("emporos.demo.v4");
       setReady(true);
     })();
   }, [refreshUser]);

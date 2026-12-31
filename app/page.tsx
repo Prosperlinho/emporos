@@ -36,22 +36,7 @@ export default function Landing() {
           <h2>Get orders. Get paid on approval.</h2>
           <p>List your products once, receive restock orders from nearby shops, and get paid in cNGN when delivery is confirmed.</p>
           <ul className="lx-points"><li>Simple storefront for your products and prices</li><li>Pending orders with delivery details</li><li>Payout status you can track</li></ul>
-          <div className="row" style={{ marginTop: 18 }}><Link href="/supplier" className="btn primary">Open supplier store</Link><Link href="/supplier?demo=1" className="btn">See supplier dashboard</Link></div>
-        </div>
-        <div className="lx-suppliers-mock" aria-label="Supplier dashboard preview">
-          <div className="mock-card">
-            <div className="mock-top"><span>Supplier dashboard</span><span className="badge green">Live</span></div>
-            <div className="mock-stat-grid">
-              <div className="mock-stat"><small>Pending orders</small><strong>3</strong></div>
-              <div className="mock-stat"><small>Today&apos;s sales</small><strong>₦84,000</strong></div>
-              <div className="mock-stat"><small>Payout status</small><strong>Ready</strong></div>
-            </div>
-            <div className="mock-list">
-              <div className="mock-row"><span>Rice 50kg × 4</span><span className="badge amber">Awaiting confirmation</span></div>
-              <div className="mock-row"><span>Vegetable oil 25L × 2</span><span className="badge green">Paid</span></div>
-              <div className="mock-row"><span>Indomie carton × 10</span><span className="badge">Preparing</span></div>
-            </div>
-          </div>
+          <div className="row" style={{ marginTop: 18 }}><Link href="/supplier" className="btn primary">Open supplier store</Link><Link href="/login?role=supplier" className="btn">Create supplier account</Link></div>
         </div>
       </section>
 
@@ -67,7 +52,7 @@ export default function Landing() {
           <div className="lx-lang-card"><span className="badge">Igbo</span><p>“Chọta m akpa osikapa abụọ na Aba, ego m bụ ₦80,000, bịa n’ụbọchị abụọ.”</p></div>
           <div className="lx-lang-card"><span className="badge">Hausa</span><p>“Nemo min buhun shinkafa 2 a Kano, kasafin kuɗi ₦80,000, a kawo cikin kwana 2.”</p></div>
         </div>
-        <div className="row" style={{ justifyContent: "center", marginTop: 18 }}><Link href="/app?demo=1" className="btn primary">Try a sample order</Link></div>
+        <div className="row" style={{ justifyContent: "center", marginTop: 18 }}><Link href="/app" className="btn primary">Start restocking</Link></div>
       </section>
 
       <footer className="lx-footer">

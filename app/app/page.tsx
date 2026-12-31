@@ -30,33 +30,8 @@ const FIELD_LABEL: Record<keyof PurchaseRequest, string> = {
   deadlineDays: "Within (days)",
 };
 
-const DEMO_SUPPLIERS = [
-  { id: "demo-s1", name: "Mama T Foods", area: "Lekki, Lagos", verified: true, wallet: "0x1111111111111111111111111111111111111111", rating: 4.8, deals: 124, delivery: 1, price: 42000, stock: 30 },
-  { id: "demo-s2", name: "Okey Wholesale", area: "Yaba, Lagos", verified: true, wallet: "0x2222222222222222222222222222222222222222", rating: 4.6, deals: 89, delivery: 2, price: 40500, stock: 18 },
-  { id: "demo-s3", name: "Amina Provisions", area: "Surulere, Lagos", verified: false, wallet: "0x3333333333333333333333333333333333333333", rating: 4.4, deals: 41, delivery: 1, price: 44000, stock: 50 },
-] as const;
-
-const DEMO_EXAMPLES: Record<string, string> = {
-  English: "I need 2 bags of rice 50kg in Lekki, budget 90,000, deliver in 2 days.",
-  Pidgin: "Abeg find 2 bags of rice for Lekki, budget 90k, deliver tomorrow.",
-  Yoruba: "Mo fẹ ra apo iresi 50kg meji ni Lekki, owo mi ko kọja ₦90,000, ki o de laarin ọjọ meji.",
-  Igbo: "Chọta m akpa osikapa 50kg abụọ na Lekki, ego m bụ ₦90,000, bịa n’ụbọchị abụọ.",
-  Hausa: "Nemo min buhun shinkafa 50kg guda 2 a Lekki, kasafin kuɗi ₦90,000, a kawo cikin kwana 2.",
-};
-
 export default function AgentPage() {
   const { store, business, setBusiness } = useApp();
-  const [demo] = useState(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      const fromUrl = new URLSearchParams(window.location.search).get("demo") === "1";
-      if (fromUrl) window.sessionStorage.setItem("emporos.demo", "1");
-      return fromUrl || window.sessionStorage.getItem("emporos.demo") === "1";
-    } catch { return false; }
-  });
-  const [demoLang, setDemoLang] = useState<keyof typeof DEMO_EXAMPLES>("English");
-  const [demoStep, setDemoStep] = useState<"idle"|"matched"|"locked"|"confirmed"|"released">("idle");
-  const [demoOrderId] = useState(() => "DEMO-" + Math.floor(10000 + Math.random() * 90000));
   const { pay, steps, running, ownerConnected } = usePayOrder();
   const publicClient = useCeloPublicClient();
 
@@ -83,14 +58,11 @@ export default function AgentPage() {
   const [startedGroup, setStartedGroup] = useState<GroupSummary | null>(null);
   const [startingGroup, setStartingGroup] = useState(false);
 
-  const readiness = demo ? [] : liveReadiness();
+  const readiness = liveReadiness();
   const setup = setupSteps(business);
   // Live shops can search before setup is done, but nothing is paid until all four steps are complete.
   const setupDone = setup.every((s) => s.done);
-  const effectiveBusiness = business ?? (demo ? {
-    id: "demo-business", name: "My Shop (Demo)", location: "Lagos", defaultCurrency: "cNGN",
-    rules: { maxPerOrder: "200000", periodCap: "500000", period: "weekly", requireApprovedSupplier: false, approvedSupplierIds: [] },
-  } as any : null);
+  const effectiveBusiness = business;
   const watchedTarget = trend ? business?.watches?.find((w) => w.item === trend.item)?.target : undefined;
 
   function reset() {
@@ -123,12 +95,7 @@ export default function AgentPage() {
 
   async function findSuppliers(partial: Partial<PurchaseRequest>) {
     reset();
-    setDemoStep("idle");
-    const biz = effectiveBusiness ?? {
-      id: "guest", name: "My Shop", location: "Lagos", defaultCurrency: "cNGN",
-      rules: { maxPerOrder: "200000", periodCap: "500000", period: "weekly", requireApprovedSupplier: false, approvedSupplierIds: [] },
-    } as any;
-    const guestMode = !effectiveBusiness;
+    const biz = effectiveBusiness;
     const item = partial.item?.trim();
     if (!item) return setError("Tell me the product name first.");
     // Allow product-only discovery. Missing details default for search; user confirms before paying.
@@ -143,43 +110,6 @@ export default function AgentPage() {
     try {
       let recommendation: Recommendation;
       let orders: Order[] = [];
-      if (demo) {
-        const qty = request.quantity;
-        const ranked = DEMO_SUPPLIERS.map((sup, i) => {
-          const unitPrice = String(sup.price);
-          const total = String(sup.price * qty);
-          return {
-            productId: "demo-p-" + (i + 1),
-            supplierId: sup.id,
-            supplierName: sup.name,
-            supplierWallet: sup.wallet as `0x${string}`,
-            supplierVerified: sup.verified,
-            itemName: request.item,
-            unit: "unit",
-            unitPrice,
-            deliveryFee: "0",
-            total,
-            deliveryDays: sup.delivery,
-            stock: sup.stock,
-            matchScore: 100 - i * 5,
-            eligible: true,
-            failures: [] as string[],
-            score: 100 - i * 8 - sup.price / 2000,
-            quantity: qty,
-          };
-        }).sort((a,b)=>Number(a.total)-Number(b.total));
-        const best = ranked[0] ?? null;
-        recommendation = {
-          best,
-          ranked,
-          reasons: best ? [
-            `Best match found for "${request.item}"${partial.quantity ? ` (qty ${partial.quantity})` : ""}.`,
-            `${formatNaira(best.total)} total (${formatNaira(best.unitPrice)} ? ${best.quantity}).`,
-            `Supplier: ${best.supplierName}${best.supplierVerified ? " (verified)" : ""}. ${best.stock} in stock, delivers in ${best.deliveryDays} day(s).`,
-            missingNow.length > 0 ? "Confirm or edit the details, then continue to pay." : "You can simulate the escrow flow in demo mode.",
-          ] : ["No suppliers found for this item yet."],
-        };
-      } else {
         const [products, suppliers, realOrders] = await Promise.all([store.listProducts(), store.listSuppliers(), store.listOrders()]);
         orders = realOrders;
         const tracks = await loadTracks(suppliers.map((s) => s.walletAddress).filter(Boolean));
@@ -193,15 +123,14 @@ export default function AgentPage() {
             "Confirm or edit the details, then continue to pay.",
           ];
         }
-      }
       setRec(recommendation);
       setTrend(null);
-      if (!demo) void store.priceTrend(request.item).then(setTrend, () => setTrend(null));
+      void store.priceTrend(request.item).then(setTrend, () => setTrend(null));
       // Buy together: open groups for this item and area, or a bulk offer to start one.
       setGroupsHere([]);
       setStartOffer(null);
       setStartedGroup(null);
-      if (!demo) {
+      {
         void store.listGroups().then(async (groups) => {
           const products = await store.listProducts();
           const suppliers = await store.listSuppliers();
@@ -225,26 +154,12 @@ export default function AgentPage() {
         return;
       }
 
-      const check = checkRules({ quote: recommendation.best, rules: biz.rules, orders, agent: biz.agent });
-      setRuleCheck(check);
-
-      if (demo || guestMode) {
-        const demoOrder: Order = {
-          id: demoOrderId,
-          businessId: biz.id || "demo-business",
-          status: check.withinRules ? "quoted" : "awaiting_approval",
-          request,
-          chosen: recommendation.best,
-          alternatives: recommendation.ranked.filter((q) => q.productId !== recommendation.best!.productId),
-          reasons: recommendation.reasons,
-          ruleCheck: check,
-          amount: recommendation.best.total,
-          createdAt: new Date().toISOString(),
-        } as Order;
-        setOrder(demoOrder);
-        setDemoStep("matched");
+      if (!biz) {
+        setError("Set up your shop profile before placing an order.");
         return;
       }
+      const check = checkRules({ quote: recommendation.best, rules: biz.rules, orders, agent: biz.agent });
+      setRuleCheck(check);
 
       const created = await store.createOrder({
         status: check.withinRules ? "quoted" : "awaiting_approval",
@@ -339,19 +254,14 @@ export default function AgentPage() {
         </form>
       </section>
 
-      {demo && (
-        <div className="notice" style={{ marginTop: 12, borderColor: "rgba(224,194,122,0.35)", background: "rgba(224,194,122,0.06)" }}>
-          <strong>Demo mode</strong> — try the full flow without signing in. Search suppliers, see a match, and simulate escrow. <span className="muted">Connect a wallet only when you want to place a real order.</span>
-        </div>
-      )}
-      {!demo && !setupDone && (
+      {!setupDone && (
         <details className="panel" style={{ marginTop: 12 }}>
           <summary style={{ cursor: "pointer", fontWeight: 650 }}>Setup for real orders (optional now)</summary>
           <p className="small muted" style={{ marginTop: 8, marginBottom: 10 }}>You can explore and compare suppliers now. Complete these only when you want to place a real paid order.</p>
           <SetupChecklist steps={setup} />
         </details>
       )}
-      {!demo && setupDone && <SetupChecklist steps={setup} />}
+      {setupDone && <SetupChecklist steps={setup} />}
       {!rec && !fields && <GroupsNear />}
       {!rec && !fields && (
         <HomeCards
@@ -458,13 +368,13 @@ export default function AgentPage() {
                   );
                 })}
               </div>
-              {order && !demo ? (
+              {order ? (
                 <Link className="btn primary block" href={`/app/orders/${order.id}/chat`}>
                   Discuss with {best.supplierName}
                 </Link>
               ) : (
                 <p className="small muted" style={{ margin: 0 }}>
-                  {demo ? "In the real app, this opens a chat room with the supplier to agree price, place and timing." : "Confirm the details above and the supplier gets this as a request — then you can discuss price, place and timing in the chat room. Delivery time and location don't have to match exactly first."}
+                  Confirm the details above and the supplier gets this as a request — then you can discuss price, place and timing in the chat room. Delivery time and location don't have to match exactly first.
                 </p>
               )}
             </div>
@@ -542,19 +452,19 @@ export default function AgentPage() {
         <section className={`panel ${order.status === "failed" ? "error" : ruleCheck.withinRules ? "accent" : "warn"}`}>
           {order.status === "paid" || order.status === "delivered" ? (
             <>
-              <h2>{(demo || !business) ? "Payment released (preview)" : `Paid ${formatNaira(order.amount)} to ${order.chosen.supplierName}`}</h2>
+              <h2>{`Paid ${formatNaira(order.amount)} to ${order.chosen.supplierName}`}</h2>
               <p className="sub">
-                {(demo || !business) ? "This is a simulated receipt. No real money was sent." : "You approved this payment."}
+                You approved this payment.
               </p>
-              {!demo && <StepList steps={steps} />}
+              <StepList steps={steps} />
               {order.paidBy === "owner" && business && !business.rules.approvedSupplierIds.includes(order.chosen.supplierId) && (
                 <button className="btn block" type="button" style={{ marginTop: 14 }} onClick={() => void trustSupplier()}>
                   Trust {order.chosen.supplierName} for future orders
                 </button>
               )}
               <div className="row" style={{ marginTop: 14 }}>
-                {!demo && <Link className="btn primary" href={`/app/orders/${order.id}`}>View receipt</Link>}
-                <button className="btn primary" type="button" onClick={() => { setText(""); setFields(null); reset(); setDemoStep("idle"); }}>New request</button>
+                <Link className="btn primary" href={`/app/orders/${order.id}`}>View receipt</Link>
+                <button className="btn primary" type="button" onClick={() => { setText(""); setFields(null); reset(); }}>New request</button>
               </div>
             </>
           ) : running || order.status === "paying" ? (
@@ -574,12 +484,10 @@ export default function AgentPage() {
               {order.error && <div className="notice error" style={{ margin: "10px 0" }}>{order.error}</div>}
               {order.status === "failed" && steps.some((s) => s.status !== "pending") && <StepList steps={steps} />}
               <div className="stack" style={{ marginTop: 12 }}>
-                {(demo || !business) ? (
+                {!business ? (
                   <>
-                    <button className="btn primary block" type="button" onClick={() => { setDemoStep("locked"); setOrder({ ...order, status: "escrow_locked" as any }); }}>
-                      Simulate escrow lock ({formatNaira(order.amount)})
-                    </button>
-                    <p className="small muted">Preview only: no real money is locked or sent.{!demo && !business ? " Set up your shop profile when you are ready to place a real order." : ""}</p>
+                    <Link className="btn primary block" href="/start">Set up your shop to place this order</Link>
+                    <p className="small muted">No payment is taken until your shop is set up and you approve it.</p>
                   </>
                 ) : (
                   <>
@@ -602,14 +510,13 @@ export default function AgentPage() {
         </section>
       )}
 
-      {(order || demo) && (
+      {order && (
         <section className="panel">
           <div className="row between" style={{ alignItems: "flex-start", gap: 10 }}>
             <div>
               <h2 style={{ marginBottom: 4 }}>Order timeline</h2>
-              <p className="sub" style={{ margin: 0 }}>{demo ? "Sample escrow flow for a safe restock order." : "Track where this order is."}</p>
+              <p className="sub" style={{ margin: 0 }}>Track where this order is.</p>
             </div>
-            {demo && <span className="badge">Sample</span>}
           </div>
           <div className="stack" style={{ marginTop: 12 }}>
             {[
@@ -618,7 +525,7 @@ export default function AgentPage() {
               { key: "confirmed", label: "Goods confirmed", detail: "You confirm the delivery is correct." },
               { key: "released", label: "Payment released", detail: "Supplier gets paid after confirmation." },
             ].map((step, idx) => {
-              const activeIdx = demoStep === "released" ? 3 : demoStep === "confirmed" ? 2 : demoStep === "locked" ? 1 : order ? 0 : -1;
+              const activeIdx = order.status === "paid" || order.status === "delivered" ? 3 : order.escrow?.status === "locked" ? 1 : 0;
               const done = idx <= activeIdx;
               const current = idx === activeIdx;
               return (
@@ -632,17 +539,6 @@ export default function AgentPage() {
               );
             })}
           </div>
-          {demo && order && demoStep === "locked" && (
-            <div className="row" style={{ marginTop: 14 }}>
-              <button className="btn primary" type="button" onClick={() => { setDemoStep("released"); setOrder({ ...order, status: "paid" as any, paidBy: "owner" as any }); }}>Confirm goods arrived (demo)</button>
-              <button className="btn" type="button" onClick={() => { setDemoStep("idle"); setOrder({ ...order, status: "disputed" as any }); }}>Simulate delivery issue</button>
-            </div>
-          )}
-          {demo && order?.status === ("disputed" as any) && (
-            <div className="notice warn" style={{ marginTop: 14 }}>
-              <strong>Delivery issue simulated.</strong> Escrow would be frozen while the case is reviewed. If delivery failed, the buyer gets a refund.
-            </div>
-          )}
           <div className="notice" style={{ marginTop: 14 }}>
             <strong>What happens if delivery fails?</strong>
             <p className="small muted" style={{ margin: "6px 0 0" }}>The money stays locked in escrow. The order can be paused for review, and if the delivery is not confirmed, the buyer is refunded. The supplier is paid only after you confirm goods arrived.</p>

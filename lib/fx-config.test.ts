@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FxConfigurationError, liveFxProviderConfigured, selectLiveFxProvider } from "./fx/config.ts";
 
-test("live FX never falls back to demo when the 0x API key is missing", () => {
+test("live FX never falls back to a placeholder rate when the 0x API key is missing", () => {
   assert.throws(
     () => selectLiveFxProvider("0x", false),
     (error: unknown) => error instanceof FxConfigurationError && error.message.includes("ZEROX_API_KEY"),
